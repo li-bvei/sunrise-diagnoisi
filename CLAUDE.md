@@ -9,6 +9,7 @@
 
 ## 本地启动
 - `npm --prefix frontend run dev -- --port 5190 --strictPort`（已配置 `.claude/launch.json`，名称 `sunrise-dev`）
+- **启动前先看 5190 是否已经在运行**（控制台或别的窗口可能开着），在运行就直接用 `http://localhost:5190`，不要换端口再开一份。
 
 ## 部署
 - 服务器目录示例：`/www/wwwroot/sunrise-diagnoisi`，线上路径 `/server/`

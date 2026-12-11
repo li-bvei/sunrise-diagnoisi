@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Download, Plus, Edit, Delete } from '@element-plus/icons-vue'
+import { Download, Edit, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PracticalToolHero from '@/components/practical/PracticalToolHero.vue'
+import TripEntryGrid from '@/components/stay/TripEntryGrid.vue'
 import { practicalToolMessages } from '@/data/practicalToolMessages'
 import { useSettingsStore } from '@/stores/settings'
 import type { TravelRecord, TravelRecordDraft } from '@/types/stayRecords'
@@ -12,7 +13,6 @@ import { loadTravelRecords, saveTravelRecords } from '@/utils/stayStorage'
 const settings = useSettingsStore()
 const copy = computed(() => practicalToolMessages[settings.locale])
 const records = ref(loadTravelRecords())
-const addingRecord = ref(false)
 const editingId = ref<string | null>(null)
 const showExtra = ref(false)
 const sortOrder = ref<'desc' | 'asc'>('desc')
@@ -39,37 +39,26 @@ const recordsWithIntervals = computed(() => {
 })
 const sortedRecords = computed(() => [...recordsWithIntervals.value].sort((a, b) => sortOrder.value === 'desc' ? b.exitDate.localeCompare(a.exitDate) : a.exitDate.localeCompare(b.exitDate)))
 
-function resetDraft() {
-  Object.assign(draft, { exitDate: today, entryDate: today, exitPort: '', entryPort: '', note: '' })
-}
-function openAdd() {
-  resetDraft()
-  editingId.value = null
-  showExtra.value = false
-  addingRecord.value = true
-}
 function openEdit(record: TravelRecord) {
-  addingRecord.value = false
   editingId.value = record.id
   showExtra.value = Boolean(record.exitPort || record.entryPort || record.note)
   Object.assign(draft, record)
 }
 function cancelEditor() {
-  addingRecord.value = false
   editingId.value = null
   showExtra.value = false
 }
 function persist() {
   if (!saveTravelRecords(records.value)) ElMessage.warning(copy.value.common.saveFailed)
 }
+function addTrips(trips: TravelRecordDraft[]) {
+  records.value.push(...trips.map((trip) => ({ id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, ...trip })))
+  persist()
+}
 function saveRecord() {
   if (!validateTravelPeriod(draft.exitDate, draft.entryDate)) { ElMessage.error(copy.value.stay.invalid); return }
-  if (editingId.value) {
-    const index = records.value.findIndex((item) => item.id === editingId.value)
-    if (index >= 0) records.value[index] = { id: editingId.value, ...draft }
-  } else {
-    records.value.push({ id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, ...draft })
-  }
+  const index = records.value.findIndex((item) => item.id === editingId.value)
+  if (index >= 0) records.value[index] = { id: editingId.value!, ...draft }
   persist()
   cancelEditor()
   ElMessage.success(copy.value.stay.saved)
@@ -104,11 +93,12 @@ function exportCsv() {
     <section class="section practical-section"><div class="container practical-stack">
       <el-alert type="info" :closable="false" show-icon :title="copy.stay.localOnly" />
 
+      <TripEntryGrid @save="addTrips" />
+
       <div class="stay-toolbar">
         <h2>{{ copy.stay.summary }}</h2>
         <div>
           <el-button :icon="Download" :disabled="!records.length" @click="exportCsv">{{ copy.stay.export }}</el-button>
-          <el-button type="primary" :icon="Plus" @click="openAdd">{{ copy.stay.add }}</el-button>
         </div>
       </div>
       <div v-if="summaries.length" class="year-summary-grid">
@@ -129,21 +119,6 @@ function exportCsv() {
           <div v-if="periodSummary" class="period-result"><span>{{ copy.stay.total }} {{ periodSummary.totalDays }}</span><strong>{{ copy.stay.inJapan }} {{ periodSummary.japanDays }} / {{ copy.stay.away }} {{ periodSummary.abroadDays }}</strong></div>
         </div>
       </el-card>
-
-      <div v-if="addingRecord" class="travel-record-editor">
-        <h3>{{ copy.stay.add }}</h3>
-        <div class="record-editor-dates">
-          <el-form-item :label="copy.stay.exitDate"><el-date-picker v-model="draft.exitDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-          <el-form-item :label="copy.stay.entryDate"><el-date-picker v-model="draft.entryDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-        </div>
-        <button class="record-extra-toggle" type="button" @click="showExtra = !showExtra">{{ showExtra ? copy.stay.hideDetails : copy.stay.optionalDetails }}</button>
-        <div v-if="showExtra" class="record-editor-extra">
-          <el-form-item :label="copy.stay.exitPort"><el-input v-model="draft.exitPort" /></el-form-item>
-          <el-form-item :label="copy.stay.entryPort"><el-input v-model="draft.entryPort" /></el-form-item>
-          <el-form-item :label="copy.stay.note" class="record-note-field"><el-input v-model="draft.note" /></el-form-item>
-        </div>
-        <div class="record-editor-actions"><el-button @click="cancelEditor">{{ copy.common.cancel }}</el-button><el-button type="primary" @click="saveRecord">{{ copy.common.save }}</el-button></div>
-      </div>
 
       <div class="stay-toolbar"><h2>{{ copy.stay.records }}</h2><el-select v-model="sortOrder" class="stay-sort"><el-option :label="copy.stay.sortNewest" value="desc" /><el-option :label="copy.stay.sortOldest" value="asc" /></el-select></div>
       <div class="travel-record-list">

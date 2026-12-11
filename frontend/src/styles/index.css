@@ -887,22 +887,6 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .practical-panel > .el-card__body > .el-input-number { width: 100%; }
 .input-suffix { margin-left: 8px; color: var(--color-text-secondary); font-size: 13px; }
 .practical-results { display: grid; gap: 24px; }
-.practical-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.practical-metrics.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.practical-metric { min-width: 0; padding: 22px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-card); box-shadow: var(--shadow-card); }
-.practical-metric span { display: block; margin-bottom: 7px; color: var(--color-text-secondary); font-size: 13px; }
-.practical-metric strong { display: block; color: var(--color-text); font-size: clamp(24px, 3vw, 32px); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.practical-metric.primary strong { color: var(--color-primary); }
-.practical-metric.success strong { color: var(--color-success); }
-.practical-metric.warning strong { color: var(--color-warning); }
-.practical-metric.danger strong { color: var(--color-danger); }
-.practical-breakdown { display: grid; gap: 0; }
-.practical-breakdown > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid #e8edef; }
-.practical-breakdown > div:last-child { border-bottom: 0; }
-.practical-breakdown span { color: var(--color-text-secondary); font-size: 14px; }
-.practical-breakdown strong { text-align: right; overflow-wrap: anywhere; }
-.practical-breakdown .total { margin-top: 6px; padding: 17px 0 4px; color: var(--color-primary); }
-.practical-breakdown .total strong { font-size: 22px; }
 .practical-grade-note { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 20px; padding: 14px; border-radius: 9px; background: var(--color-primary-light); color: var(--color-primary-dark); font-size: 12px; }
 
 /* 給与明細書 style: a real two-column payslip table (支給 / 控除), not a card list —
@@ -929,17 +913,10 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
   font-size: 16px; font-weight: 700; text-align: right;
 }
 .payslip-table tfoot .payslip-net td:first-child { text-align: left; color: var(--color-text); font-size: 13px; font-weight: 600; }
-.payslip-label-with-tag { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; white-space: normal; }
-.payslip-table .inline-input .el-input-number { width: 110px; }
 @media (max-width: 520px) {
   .payslip-table { font-size: 12px; }
   .payslip-table th, .payslip-table td { padding: 8px 10px; }
 }
-.grade-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.grade-list { display: grid; gap: 10px; }
-.grade-list article { display: grid; gap: 3px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 10px; background: #fbfcfc; }
-.grade-list article.active { border-color: #9fb8c6; background: var(--color-primary-light); }
-.grade-list article > span, .grade-list article > small { color: var(--color-text-secondary); font-size: 12px; }
 .nearby-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .nearby-grid article { display: grid; gap: 4px; padding: 15px; border: 1px solid var(--color-border); border-radius: 10px; background: #fbfcfc; }
 .nearby-grid span, .nearby-grid small { color: var(--color-text-secondary); font-size: 12px; }
@@ -1012,9 +989,8 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
   .school-search-grid { grid-template-columns: 1fr; }
   .result-chart-grid { grid-template-columns: 1fr; }
   .report-profile, .report-status-grid { grid-template-columns: 1fr 1fr; }
-  .practical-form-grid.three, .grade-columns { grid-template-columns: 1fr 1fr; }
+  .practical-form-grid.three { grid-template-columns: 1fr 1fr; }
   .nearby-grid { grid-template-columns: 1fr; }
-  .practical-metrics.three { grid-template-columns: 1fr; }
   .period-grid { grid-template-columns: 1fr 1fr; }
   .period-result { grid-column: 1 / -1; }
 }
@@ -1071,11 +1047,8 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
   .footer-brand { grid-column: auto; }
   .site-footer { padding-top: 48px; }
   .practical-section { padding-top: 36px; }
-  .practical-form-grid, .practical-form-grid.three, .practical-metrics, .grade-columns, .scenario-grid, .year-summary-grid, .period-grid { grid-template-columns: 1fr; }
+  .practical-form-grid, .practical-form-grid.three, .scenario-grid, .year-summary-grid, .period-grid { grid-template-columns: 1fr; }
   .practical-panel .el-card__header, .practical-panel .el-card__body { padding: 17px; }
-  .practical-metric { padding: 18px; }
-  .practical-breakdown > div { align-items: flex-start; flex-direction: column; gap: 4px; }
-  .practical-breakdown strong { text-align: left; }
   .scenario-toolbar, .stay-toolbar { align-items: flex-start; flex-direction: column; }
   .stay-toolbar > div { display: grid; width: 100%; grid-template-columns: 1fr 1fr; }
   .stay-toolbar .el-button { width: 100%; margin: 0; min-height: 44px; }
@@ -1085,26 +1058,6 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
   .record-actions .el-button { min-height: 42px; }
   .stay-sort { width: 100%; }
 }
-
-/* The sheet that utils/payslipPdf.ts rasterises into the downloaded PDF. It is mounted on
-   <body> outside the app, parked off-screen, and fixed at A4 width (210mm ≈ 794px at 96dpi)
-   so the PDF layout never depends on the window size. */
-.payslip-pdf-sheet {
-  position: fixed; top: 0; left: -10000px; width: 794px; box-sizing: border-box;
-  padding: 44px 44px 40px; background: #fff; color: var(--color-text);
-  font-family: var(--app-font-family); line-height: 1.5;
-}
-.payslip-pdf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--color-text); }
-.payslip-pdf-head h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
-.payslip-pdf-brand { color: var(--color-text-secondary); font-size: 12px; white-space: nowrap; }
-.payslip-pdf-meta { margin: 14px 0 18px; }
-.payslip-pdf-meta p { margin: 0; color: var(--color-text-secondary); font-size: 12px; }
-.payslip-pdf-sheet .payslip-wrap { overflow: visible; }
-.payslip-pdf-sheet .payslip-table { min-width: 0; font-size: 13px; }
-
-/* Shown on paper only (see PrintHeader.vue): the title / brand / condition lines that stand in for the
-   input form, which is not printed. */
-.print-only { display: none; }
 
 /* Printing (Cmd/Ctrl+P). Without this the browser prints the live app shell: the sticky
    translucent header (plus its mobile menu button — the paper is narrower than the 780px
@@ -1118,37 +1071,23 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
   html, body { background: #fff !important; }
   body { min-width: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .app-shell { display: block; min-height: 0; }
-  .site-header, .site-footer, .mobile-scrim, .mobile-panel,
+  .site-header, .site-footer, .toolbox-footer, .mobile-scrim, .mobile-panel,
   .el-message, .el-overlay, .el-popper, .no-print { display: none !important; }
   .container { width: 100%; }
   .page-hero, .calculator-hero { padding: 0 0 14px; border-bottom: 0; background: none; }
   .section, .practical-section { padding: 10px 0; background: none; }
-  .el-card, .practical-panel, .practical-metric, .payslip-wrap, .payslip-table tr, .el-alert {
+  .el-card, .practical-panel, .payslip-wrap, .payslip-table tr, .el-alert {
     break-inside: avoid; page-break-inside: avoid;
   }
-  .el-card, .practical-metric { box-shadow: none !important; }
+  .el-card { box-shadow: none !important; }
   .payslip-wrap { overflow: visible; }
 
-  /* One A4 page: the input form and the summary cards that repeat the tables are hidden
-     (.no-print in the views); what stays is compacted. The paper is narrower than the 780px
-     breakpoint, so the stacked-mobile rules apply here too and are undone where they cost height. */
-  .print-only { display: block; }
-  .print-header .payslip-pdf-meta { margin: 8px 0 10px; }
+  /* Controls are hidden with .no-print in the views. The paper is narrower than the 780px
+     breakpoint, so the stacked-mobile rules apply here too and are tightened where they cost height. */
   .practical-stack { gap: 10px; }
   .practical-panel .el-card__header { padding: 7px 14px; }
   .practical-panel .el-card__body { padding: 10px 14px; }
   .payslip-table th, .payslip-table td { padding: 5px 12px; }
-  .practical-metrics, .practical-metrics.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .practical-metric { padding: 10px 14px; }
-  .practical-metric span { margin-bottom: 3px; }
-  .practical-metric strong { font-size: 20px; }
-  /* 年度总费用 in two columns (the long 健康保险 label would wrap in a five-column strip) */
-  .practical-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
-  .practical-breakdown > div { padding: 5px 0; }
-  .practical-breakdown .total { grid-column: 1 / -1; margin: 4px 0 0; padding: 8px 0 0; }
-  .practical-breakdown span { font-size: 12px; }
-  .practical-breakdown strong { font-size: 13px; }
-  .practical-breakdown .total strong { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

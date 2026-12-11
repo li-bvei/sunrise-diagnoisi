@@ -31,14 +31,9 @@ export const tools: DiagnosisTool[] = [
     duration: { 'zh-CN': '随时使用', 'ja-JP': 'いつでも利用' }, results: { 'zh-CN': '日期间隔、指定天数后的日期、工作日数', 'ja-JP': '日付の期間、指定日数後の日付、営業日数' }, status: 'available', route: '/tools/japan-date',
   },
   {
-    id: 'salary', category: 'income', icon: 'Coin', name: { 'zh-CN': '工资、社保与到手金额', 'ja-JP': '給与・社会保険・手取り' },
-    description: { 'zh-CN': '估算员工工资到手金额和公司年度用工成本。', 'ja-JP': '従業員の手取り額と会社の年間雇用コストを試算します。' },
-    duration: { 'zh-CN': '约 1 分钟', 'ja-JP': '約1分' }, results: { 'zh-CN': '月／年到手、公司成本、保险与税金明细', 'ja-JP': '月額・年額手取り、会社負担、保険・税の内訳' }, status: 'available', route: '/tools/salary',
-  },
-  {
-    id: 'executive-compensation', category: 'income', icon: 'Briefcase', name: { 'zh-CN': '役员报酬', 'ja-JP': '役員報酬' },
-    description: { 'zh-CN': '计算役员报酬对应的个人到手与公司负担。', 'ja-JP': '役員報酬に対する手取り額と会社負担を計算します。' },
-    duration: { 'zh-CN': '约 1 分钟', 'ja-JP': '約1分' }, results: { 'zh-CN': '月工资、月度/年度支付明细', 'ja-JP': '月額報酬、月次・年次の支払内訳' }, status: 'available', route: '/tools/executive-compensation',
+    id: 'pay', category: 'income', icon: 'Coin', name: { 'zh-CN': '工资与役员报酬', 'ja-JP': '給与・役員報酬' },
+    description: { 'zh-CN': '计算员工工资或役员报酬的到手金额、社保与税金，生成给客户的 PDF。', 'ja-JP': '従業員の給与や役員報酬の手取り・社会保険・税金を計算し、お客様向けPDFを作成します。' },
+    duration: { 'zh-CN': '约 1 分钟', 'ja-JP': '約1分' }, results: { 'zh-CN': '月／年到手明细、公司总成本', 'ja-JP': '月額・年額の手取り内訳、会社の総コスト' }, status: 'available', route: '/tools/pay',
   },
   {
     id: 'stay-days', category: 'records', icon: 'Suitcase', name: { 'zh-CN': '在日天数与出入境记录', 'ja-JP': '在日日数・出入国記録' },
