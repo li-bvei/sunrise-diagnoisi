@@ -208,16 +208,16 @@ const unpracticedTotal = computed(() => questions.filter((question) => isUnpract
 const allCaughtUp = computed(() => totalMistakes.value > 0 && needsReviewTotal.value === 0 && unpracticedTotal.value === 0)
 
 function practiceCategory(stat: CategoryStat) {
-  void router.push({ path: '/tools/takken', query: { category: stat.category, mode: practiceModeFor(stat) } })
+  void router.push({ path: '/tools/takken-quiz', query: { category: stat.category, mode: practiceModeFor(stat) } })
 }
 function practiceTag(stat: TagStat) {
-  void router.push({ path: '/tools/takken', query: { tag: stat.tag, mode: practiceModeFor(stat) } })
+  void router.push({ path: '/tools/takken-quiz', query: { tag: stat.tag, mode: practiceModeFor(stat) } })
 }
 function practiceRandom() {
-  void router.push({ path: '/tools/takken', query: { mode: 'random' } })
+  void router.push({ path: '/tools/takken-quiz', query: { mode: 'random' } })
 }
 function practiceQuestion(id: string) {
-  void router.push({ path: '/tools/takken', query: { question: id } })
+  void router.push({ path: '/tools/takken-quiz', query: { question: id } })
 }
 
 // A question reported 2+ times (scripts/upsert-takken-questions.mjs bumps this whenever the same

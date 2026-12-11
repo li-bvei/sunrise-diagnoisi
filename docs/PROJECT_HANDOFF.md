@@ -86,7 +86,8 @@ frontend/src/
 | `/tools/salary` | 工资、社保、到手、公司成本、社保等级 | 已实现，简化模型；明细为工资单表格，**暂无下载** |
 | `/tools/executive-compensation` | 役员报酬：年工资 → 月工资 + 月額/年額工资单 + 年度总费用 | 已实现，简化模型；每张表可下载 PDF/CSV |
 | `/tools/stay-days` | 出入境记录与在日天数 | 已实现，本地保存 |
-| `/tools/takken` | 宅建刷题（错题库） | 已实现，本地学习记录 |
+| `/tools/takken` | 宅建今日训练：把四选一拆成单项判断卡（`utils/takkenCards.ts` 运行时从题库生成，不入库），按到期复习／弱项／新卡组卷（`utils/takkenSession.ts`） | 已实现，本地学习记录（localStorage `sunrise-diagnosis-takken-cards`） |
+| `/tools/takken-quiz` | 宅建整题练习（原刷题页；带筛选参数的旧 `/tools/takken?…` 链接会跳到这里）。选项按原题顺序显示，与解析里的①②③④一致 | 已实现，本地学习记录 |
 | `/tools/takken-notes` | 宅建考点速查；`?sprint=1` 为“考前冲刺专项” | 已实现 |
 | `/tools/takken-analysis` | 宅建薄弱分析，支持 CSV | 已实现 |
 | `/tools/highly-skilled-pr` `/tools/j-skip` | 旧地址 | 重定向到高度人才 |

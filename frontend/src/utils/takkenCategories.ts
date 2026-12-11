@@ -20,13 +20,30 @@ const CATEGORY_KEYWORDS: [Exclude<TakkenCategory, '其他'>, string[]][] = [
   ['5问免除科目', ['5问免除', '住宅金融支援机构', '景品表示法', '公正竞争规约', '统计', '需给动向', '土地', '建物']],
 ]
 
-export function classifyTakkenTag(tag: string): TakkenCategory {
+/** The bank was typed in over many sessions and spells the same subject several ways. Fold those
+ * variants together before matching, otherwise the question silently lands in 「其他」 and never shows
+ * up in subject practice. */
+function normalizeTakkenTag(tag: string): string {
+  return tag
+    .replace(/基準/g, '基准')
+    .replace(/法令上的制限/g, '法令上的限制')
+    .replace(/^税相关法令/, '税に関する法令')
+    .replace(/不动产价格的评定/g, '不动产价格评定')
+}
+
+export function classifyTakkenTag(rawTag: string): TakkenCategory {
+  const tag = normalizeTakkenTag(rawTag)
   const prefix = tag.split('・')[0]
   for (const [category, keywords] of CATEGORY_KEYWORDS) {
     if (prefix === category) return category
     if (keywords.some((keyword) => tag.includes(keyword))) return category
   }
   return '其他'
+}
+
+/** The 考点 a tag belongs to, without question-format notes: 「建筑基準法（2025年法改正）」→「建筑基准法」. */
+export function takkenTopicName(tag: string): string {
+  return takkenTagLabel(normalizeTakkenTag(tag)).replace(/[（(][^（）()]*[）)]/g, '').trim()
 }
 
 export function takkenTagLabel(tag: string): string {

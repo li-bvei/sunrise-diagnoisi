@@ -29,6 +29,9 @@ export interface TakkenQuestion {
 
 export type TakkenAnswerResult = 'correct' | 'wrong'
 
+/** Outcome of one judgement card in a training session; `guess` is a right answer the user didn't know. */
+export type TakkenCardResult = 'ok' | 'wrong' | 'guess'
+
 export interface TakkenAttemptHistoryEntry {
   result: TakkenAnswerResult
   at: string

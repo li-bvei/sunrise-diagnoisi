@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import { loadTakkenData } from '@/utils/takkenData'
@@ -12,6 +12,13 @@ async function ensureTakkenData() {
   } catch {
     ElMessage.error('题库加载失败，请检查网络后刷新重试')
   }
+}
+
+// /tools/takken used to be the whole-question quiz, so bookmarked or shared links that pick a filter or
+// a question belong there now.
+function forwardQuizLinks(to: RouteLocationNormalized) {
+  const quizKeys = ['mode', 'category', 'tag', 'question']
+  return quizKeys.some((key) => key in to.query) ? { name: 'takken-quiz', query: to.query } : true
 }
 
 const router = createRouter({
@@ -39,7 +46,8 @@ const router = createRouter({
         { path: 'tools/standard-remuneration', redirect: '/tools/salary' },
         { path: 'tools/pension', redirect: '/tools' },
         { path: 'tools/stay-days', name: 'stay-days', component: () => import('@/views/StayDaysView.vue'), meta: { title: { zh: '在日天数与出入境记录', ja: '在日日数・出入国記録' } } },
-        { path: 'tools/takken', name: 'takken', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenQuizView.vue'), meta: { title: { zh: '宅建考试刷题', ja: '宅建過去問演習' } } },
+        { path: 'tools/takken', name: 'takken', beforeEnter: [forwardQuizLinks, ensureTakkenData], component: () => import('@/views/TakkenTrainView.vue'), meta: { title: { zh: '宅建考试刷题', ja: '宅建過去問演習' } } },
+        { path: 'tools/takken-quiz', name: 'takken-quiz', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenQuizView.vue'), meta: { title: { zh: '宅建整题练习', ja: '宅建過去問演習' } } },
         { path: 'tools/takken-notes', name: 'takken-notes', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenTopicsView.vue'), meta: { title: { zh: '宅建考点速查', ja: '宅建要点整理' } } },
         { path: 'tools/takken-analysis', name: 'takken-analysis', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenAnalysisView.vue'), meta: { title: { zh: '宅建薄弱分析', ja: '宅建弱点分析' } } },
         { path: 'tools/highly-skilled-pr', redirect: '/tools/highly-skilled' },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { CircleCheck, CircleClose, List, Star, StarFilled } from '@element-plus/icons-vue'
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
@@ -138,51 +138,11 @@ const orderedQuestions = computed<TakkenQuestion[]>(() => {
 const currentQuestion = computed<TakkenQuestion | undefined>(() => orderedQuestions.value[currentIndex.value])
 const progressLabel = computed(() => (orderedQuestions.value.length === 0 ? '' : `${currentIndex.value + 1} / ${orderedQuestions.value.length}`))
 
-// Shuffled once per question id, and only recomputed when the question identity actually changes —
-// navigating back to a question you already saw this session keeps the same option order.
-const shuffledOptionIds = ref<string[]>([])
-const shuffleCache = new Map<string, string[]>()
-watch(
-  () => currentQuestion.value?.id,
-  () => {
-    const question = currentQuestion.value
-    if (!question) {
-      shuffledOptionIds.value = []
-      return
-    }
-    let order = shuffleCache.get(question.id)
-    if (!order) {
-      order = shuffle(question.options.map((option) => option.id))
-      shuffleCache.set(question.id, order)
-    }
-    shuffledOptionIds.value = order
-  },
-  { immediate: true },
-)
-
-const displayOptions = computed(() => {
-  const question = currentQuestion.value
-  if (!question) return []
-  const byId = new Map(question.options.map((option) => [option.id, option]))
-  return shuffledOptionIds.value.map((id) => byId.get(id)).filter((option): option is NonNullable<typeof option> => !!option)
-})
-
-// Legacy questions don't have per-option explainZh yet — for those the shared `explain` prose is
-// written in the question's *original* option order, which no longer matches the shuffled A/B/C/D
-// letters. We keep a mapping (letter -> original option number) so it can be looked up, but it is
-// internal bookkeeping, not something to print under every option — see `optionMapping` below,
-// surfaced only inside a collapsed detail in the feedback panel.
+// Options stay in the exam's own order: the explanations refer to them as ①②③④, and count questions
+// (「一つ・二つ…」) only read correctly that way.
+const displayOptions = computed(() => currentQuestion.value?.options ?? [])
 const explainParts = computed(() => splitTakkenExplain(currentQuestion.value?.explain ?? ''))
-const hasPerOptionExplain = computed(() => !!currentQuestion.value?.options.some((option) => option.explainZh))
-function originalPosition(optionId: string): number {
-  const question = currentQuestion.value
-  if (!question) return 0
-  return question.options.findIndex((option) => option.id === optionId) + 1
-}
-const optionMapping = computed(() => displayOptions.value.map((option, index) => ({
-  letter: String.fromCharCode(65 + index),
-  original: originalPosition(option.id),
-})))
+const OPTION_MARKS = '①②③④'
 
 const sessionAnswers = reactive<Record<string, string>>({})
 const selectedOptionId = computed<string | undefined>(() => {
@@ -198,7 +158,7 @@ const isCorrect = computed(() => {
 function letterForOptionId(optionId: string | undefined): string | null {
   if (!optionId) return null
   const index = displayOptions.value.findIndex((option) => option.id === optionId)
-  return index >= 0 ? String.fromCharCode(65 + index) : null
+  return index >= 0 ? OPTION_MARKS.charAt(index) : null
 }
 const selectedLetter = computed(() => letterForOptionId(selectedOptionId.value))
 const correctLetter = computed(() => letterForOptionId(currentQuestion.value?.correctOptionId))
@@ -214,45 +174,12 @@ const previousAttemptSummary = computed(() => {
   return record
 })
 
-const comboStreak = ref(0)
-const praiseText = computed(() => {
-  if (comboStreak.value >= 8) return 'Perfect!'
-  if (comboStreak.value >= 5) return 'Amazing!'
-  if (comboStreak.value >= 3) return 'Great!'
-  return 'Good!'
-})
-
-const toastVisible = ref(false)
-const toastText = ref('')
-const toastCombo = ref(0)
-const toastKey = ref(0)
-let toastTimer: ReturnType<typeof setTimeout> | null = null
-
-function showToast(text: string, combo: number) {
-  toastText.value = text
-  toastCombo.value = combo
-  toastKey.value += 1
-  toastVisible.value = true
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toastVisible.value = false }, 1200)
-}
-
-onUnmounted(() => {
-  if (toastTimer) clearTimeout(toastTimer)
-})
-
 function selectOption(optionId: string) {
   const question = currentQuestion.value
   if (!question || hasAnswered.value) return
   sessionAnswers[question.id] = optionId
   const correct = optionId === question.correctOptionId
   attempts[question.id] = applyTakkenAnswer(attempts[question.id], correct)
-  if (correct) {
-    comboStreak.value += 1
-    showToast(praiseText.value, comboStreak.value)
-  } else {
-    comboStreak.value = 0
-  }
   saveTakkenAttempts(attempts)
 }
 
@@ -330,7 +257,7 @@ function heroCtaAction() {
     <section class="page-hero compact takken-hero">
       <div class="container takken-hero-inner">
         <div class="takken-hero-text">
-          <span class="eyebrow">宅建考试刷题</span>
+          <span class="eyebrow">宅建整题练习</span>
           <h1>宅地建物取引士 过去问练习</h1>
         </div>
         <div class="takken-hero-actions">
@@ -384,8 +311,9 @@ function heroCtaAction() {
           </div>
         </div>
 
-        <template v-else>
-          <div ref="cardRef" class="takken-card" tabindex="-1">
+        <div v-else ref="cardRef" class="takken-card-anchor" tabindex="-1">
+          <Transition name="tk-swap" mode="out-in">
+          <div :key="currentQuestion.id" class="takken-card" :class="{ 'is-right': hasAnswered && isCorrect, 'is-wrong': hasAnswered && !isCorrect }">
             <div class="takken-card-head">
               <span class="takken-tag">{{ currentQuestion.tag }}</span>
               <span class="takken-title">{{ currentQuestion.title }}</span>
@@ -409,7 +337,7 @@ function heroCtaAction() {
                 :disabled="hasAnswered"
                 @click="selectOption(option.id)"
               >
-                <span class="takken-option-mark">{{ String.fromCharCode(65 + displayIndex) }}</span>
+                <span class="takken-option-mark">{{ displayIndex + 1 }}</span>
                 <span class="takken-option-body">
                   {{ option.text }}
                   <em v-if="hasAnswered && option.explainZh" class="takken-option-explain">{{ option.explainZh }}</em>
@@ -435,16 +363,11 @@ function heroCtaAction() {
                 </p>
               </div>
               <div class="takken-takeaway"><el-icon><Star /></el-icon><span>{{ currentQuestion.takeaway }}</span></div>
-              <details v-if="!hasPerOptionExplain" class="takken-mapping-note">
-                <summary>解析对照表（原题选项顺序）</summary>
-                <ul>
-                  <li v-for="entry in optionMapping" :key="entry.letter">{{ entry.letter }} = 解析原文中的"选项{{ entry.original }}"</li>
-                </ul>
-              </details>
               <button type="button" class="text-link takken-retry" @click="retryCurrentQuestion">再练一次</button>
             </div>
           </div>
-        </template>
+          </Transition>
+        </div>
       </div>
     </section>
 
@@ -454,13 +377,6 @@ function heroCtaAction() {
         <el-button :type="hasAnswered ? 'primary' : 'default'" size="large" :disabled="isLastQuestion" @click="goNext">{{ nextButtonLabel }}</el-button>
       </div>
     </div>
-
-    <Teleport to="body">
-      <div v-if="toastVisible" :key="toastKey" class="takken-toast">
-        <strong>{{ toastText }}</strong>
-        <span v-if="toastCombo >= 2" class="takken-toast-combo">🔥 连对 {{ toastCombo }} 题</span>
-      </div>
-    </Teleport>
 
     <TakkenQuestionPicker v-model="pickerVisible" :questions="filteredQuestions" :attempts="attempts" :favorites="favorites" @select="selectFromPicker" />
   </div>

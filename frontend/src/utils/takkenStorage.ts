@@ -68,8 +68,12 @@ export function migrateAttemptRecord(raw: unknown): TakkenAttemptRecord | null {
 }
 
 export function loadTakkenAttempts(): TakkenAttemptMap {
+  return loadRecordMap(STORAGE_KEY)
+}
+
+function loadRecordMap(key: string): TakkenAttemptMap {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
@@ -91,12 +95,28 @@ export function loadTakkenAttempts(): TakkenAttemptMap {
 }
 
 export function saveTakkenAttempts(attempts: TakkenAttemptMap) {
+  saveRecordMap(STORAGE_KEY, attempts)
+}
+
+function saveRecordMap(key: string, records: TakkenAttemptMap) {
   try {
-    const payload: TakkenAttemptsStorage = { version: ATTEMPTS_VERSION, records: attempts }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+    const payload: TakkenAttemptsStorage = { version: ATTEMPTS_VERSION, records }
+    localStorage.setItem(key, JSON.stringify(payload))
   } catch {
     // storage unavailable (private browsing, quota exceeded, etc.) — practice continues, just without persistence
   }
+}
+
+// Judgement cards keep their own history (keyed `questionId#option`), separate from whole-question
+// practice, so neither one overwrites the other's mastery state.
+const CARDS_KEY = 'sunrise-diagnosis-takken-cards'
+
+export function loadTakkenCardRecords(): TakkenAttemptMap {
+  return loadRecordMap(CARDS_KEY)
+}
+
+export function saveTakkenCardRecords(records: TakkenAttemptMap) {
+  saveRecordMap(CARDS_KEY, records)
 }
 
 /** How many days until the next review, given the answer that was just recorded. See spec:
