@@ -5,8 +5,11 @@ import { CircleCheck, CircleClose, List, Star, StarFilled } from '@element-plus/
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
 import TakkenTagFilter from '@/components/takken/TakkenTagFilter.vue'
 import TakkenQuestionPicker from '@/components/takken/TakkenQuestionPicker.vue'
+import TakkenReviewBack from '@/components/takken/TakkenReviewBack.vue'
+import TakkenReviewFront from '@/components/takken/TakkenReviewFront.vue'
 import { TAKKEN_QUESTIONS, splitTakkenExplain } from '@/utils/takkenQuestionModel'
-import type { TakkenAttemptMap, TakkenPracticeMode, TakkenQuestion } from '@/types/takken'
+import { takkenReviewCard, takkenReviewTable } from '@/utils/takkenReviewCards'
+import type { TakkenAttemptMap, TakkenMistakeNotes, TakkenPracticeMode, TakkenQuestion } from '@/types/takken'
 import {
   applyTakkenAnswer,
   isDueToday,
@@ -14,9 +17,11 @@ import {
   isUnpracticed,
   loadTakkenAttempts,
   loadTakkenFavorites,
+  loadTakkenMistakeNotes,
   needsReview,
   saveTakkenAttempts,
   saveTakkenFavorites,
+  saveTakkenMistakeNotes,
 } from '@/utils/takkenStorage'
 import { classifyTakkenTag, type TakkenCategory } from '@/utils/takkenCategories'
 
@@ -174,26 +179,58 @@ const previousAttemptSummary = computed(() => {
   return record
 })
 
-function selectOption(optionId: string) {
+const reviewCard = computed(() => (currentQuestion.value ? takkenReviewCard(currentQuestion.value.id) : undefined))
+const reviewTable = computed(() => takkenReviewTable(reviewCard.value))
+const mistakeNotes = reactive<TakkenMistakeNotes>(loadTakkenMistakeNotes())
+
+/** The option marked on the front. Nothing is judged or recorded until the card is flipped, so the user
+ * can say the rule and the variants out loud before any answer is on screen. */
+const pickedOptionId = ref<string | null>(null)
+watch(() => currentQuestion.value?.id, () => { pickedOptionId.value = null })
+
+function optionNumber(optionId: string | undefined | null): number {
+  return displayOptions.value.findIndex((option) => option.id === optionId) + 1
+}
+
+function flipCard() {
   const question = currentQuestion.value
-  if (!question || hasAnswered.value) return
-  sessionAnswers[question.id] = optionId
+  const optionId = pickedOptionId.value
+  if (!question || !optionId || hasAnswered.value) return
   const correct = optionId === question.correctOptionId
+  if (!correct) {
+    mistakeNotes[question.id] = { ...mistakeNotes[question.id], wrongChoice: optionNumber(optionId) }
+    saveTakkenMistakeNotes(mistakeNotes)
+  }
+  sessionAnswers[question.id] = optionId
   attempts[question.id] = applyTakkenAnswer(attempts[question.id], correct)
   saveTakkenAttempts(attempts)
 }
 
+function saveReason(reason: string) {
+  const question = currentQuestion.value
+  if (!question) return
+  mistakeNotes[question.id] = { ...mistakeNotes[question.id], reason }
+  saveTakkenMistakeNotes(mistakeNotes)
+}
+
+const nextReviewLabel = computed(() => {
+  const due = currentQuestion.value ? attempts[currentQuestion.value.id]?.nextReviewAt : null
+  return due ? new Date(due).toLocaleDateString('sv-SE') : '待填写'
+})
+
 /** "再练一次" — clears just this question's session answer so the options become clickable again;
- * the next click still goes through selectOption and creates a brand-new attempt record entry. */
+ * the next flip still goes through flipCard and creates a brand-new attempt record entry. */
 function retryCurrentQuestion() {
   const question = currentQuestion.value
   if (!question) return
   delete sessionAnswers[question.id]
+  pickedOptionId.value = null
 }
 
 function optionState(optionId: string): string {
   const question = currentQuestion.value
-  if (!question || !hasAnswered.value) return ''
+  if (!question) return ''
+  if (!hasAnswered.value) return optionId === pickedOptionId.value ? 'picked' : ''
   if (optionId === question.correctOptionId) return 'correct'
   if (optionId === selectedOptionId.value) return 'wrong'
   return 'dim'
@@ -326,6 +363,10 @@ function heroCtaAction() {
               <summary>上次作答：{{ previousAttemptSummary.lastResult === 'correct' ? '答对' : '答错' }} · 已练习 {{ previousAttemptSummary.attempts }} 次</summary>
               <p>本题当前状态为"仍需复习"，可以直接重新作答，不会影响之前的记录。</p>
             </details>
+            <section v-if="reviewCard" class="takken-review takken-review-question">
+              <h3>题目</h3>
+              <p>{{ reviewCard.question }}</p>
+            </section>
             <p class="takken-stem">{{ currentQuestion.stem }}</p>
             <div class="takken-options">
               <button
@@ -335,7 +376,8 @@ function heroCtaAction() {
                 class="takken-option"
                 :class="optionState(option.id)"
                 :disabled="hasAnswered"
-                @click="selectOption(option.id)"
+                :aria-pressed="!hasAnswered && option.id === pickedOptionId"
+                @click="pickedOptionId = option.id"
               >
                 <span class="takken-option-mark">{{ displayIndex + 1 }}</span>
                 <span class="takken-option-body">
@@ -347,22 +389,43 @@ function heroCtaAction() {
               </button>
             </div>
 
-            <div v-if="hasAnswered" class="takken-feedback" :class="isCorrect ? 'correct' : 'wrong'" aria-live="polite">
+            <template v-if="!hasAnswered">
+              <TakkenReviewFront v-if="reviewCard" :card="reviewCard" :table="reviewTable" />
+              <div class="takken-flip">
+                <button type="button" class="tk-primary" :disabled="!pickedOptionId" @click="flipCard">翻到背面</button>
+                <span v-if="!pickedOptionId" class="tk-note">先选一个答案，再翻面核对</span>
+              </div>
+            </template>
+
+            <div v-else class="takken-feedback" :class="isCorrect ? 'correct' : 'wrong'" aria-live="polite">
               <div class="takken-feedback-title" :class="isCorrect ? 'correct' : 'wrong'">
                 <el-icon><CircleCheck v-if="isCorrect" /><CircleClose v-else /></el-icon>
                 {{ isCorrect ? '答对了' : '答错了' }}
               </div>
-              <div class="takken-feedback-summary">
+              <div v-if="!reviewCard" class="takken-feedback-summary">
                 <span>你的答案：<strong>{{ selectedLetter }}</strong></span>
                 <span v-if="!isCorrect">正确答案：<strong>{{ correctLetter }}</strong></span>
               </div>
-              <div class="takken-explain">
-                <p v-for="(part, index) in explainParts" :key="index">
-                  <span>{{ part.zh }}</span>
-                  <span v-if="part.ja" class="takken-explain-ja" lang="ja">{{ part.ja }}</span>
-                </p>
-              </div>
-              <div class="takken-takeaway"><el-icon><Star /></el-icon><span>{{ currentQuestion.takeaway }}</span></div>
+              <TakkenReviewBack
+                v-if="reviewCard"
+                :card="reviewCard"
+                :table="reviewTable"
+                :choice="optionNumber(selectedOptionId)"
+                :correct="isCorrect"
+                :note="mistakeNotes[currentQuestion.id]"
+                :next-review="nextReviewLabel"
+                @reason="saveReason"
+              />
+              <details class="takken-original" :open="!reviewCard">
+                <summary>原解析和口诀</summary>
+                <div class="takken-explain">
+                  <p v-for="(part, index) in explainParts" :key="index">
+                    <span>{{ part.zh }}</span>
+                    <span v-if="part.ja" class="takken-explain-ja" lang="ja">{{ part.ja }}</span>
+                  </p>
+                </div>
+                <div class="takken-takeaway"><el-icon><Star /></el-icon><span>{{ currentQuestion.takeaway }}</span></div>
+              </details>
               <button type="button" class="text-link takken-retry" @click="retryCurrentQuestion">再练一次</button>
             </div>
           </div>

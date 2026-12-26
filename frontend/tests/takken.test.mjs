@@ -155,25 +155,34 @@ test('a wrong answer after mastery resets it back into the weak/needs-review sta
   assert.equal(runtime.needsReview(record), true)
 })
 
-test('spaced-repetition interval grows with the correct streak and resets to 1 day on a miss', () => {
-  const start = new Date('2026-08-01T00:00:00+09:00')
-  let record = runtime.applyTakkenAnswer(undefined, false, start)
-  assert.equal(new Date(record.nextReviewAt).getTime() - start.getTime(), 24 * 60 * 60 * 1000)
+test('reviews come back after 1 day, 1 week, 1 month, and a miss starts over at 1 day', () => {
+  // Each answer is [day, correct]; returns how many days after that answer the next review falls.
+  const run = (...answers) => {
+    let record
+    return answers.map(([day, correct]) => {
+      const now = new Date(2026, 11, day, 9)
+      record = runtime.applyTakkenAnswer(record, correct, now)
+      return Math.round((new Date(record.nextReviewAt).getTime() - now.getTime()) / 86_400_000)
+    })
+  }
+  assert.deepEqual(run([1, true], [2, true], [9, true], [40, true]), [1, 7, 30, 30])
+  assert.deepEqual(run([1, false], [2, true], [9, true], [40, true]), [1, 7, 30, 30])
+  assert.deepEqual(run([1, true], [2, true], [9, false], [10, true], [17, true]), [1, 7, 1, 7, 30])
+  // Redoing a card on the same day must not skip the next-day review.
+  assert.deepEqual(run([1, false], [1, true], [1, true], [2, true]), [1, 1, 1, 7])
+})
 
-  record = runtime.applyTakkenAnswer(record, true, start)
-  assert.equal(new Date(record.nextReviewAt).getTime() - start.getTime(), 3 * 24 * 60 * 60 * 1000)
-
-  record = runtime.applyTakkenAnswer(record, true, start)
-  assert.equal(new Date(record.nextReviewAt).getTime() - start.getTime(), 7 * 24 * 60 * 60 * 1000)
-
-  record = runtime.applyTakkenAnswer(record, true, start)
-  assert.equal(new Date(record.nextReviewAt).getTime() - start.getTime(), 14 * 24 * 60 * 60 * 1000)
-
-  record = runtime.applyTakkenAnswer(record, true, start)
-  assert.equal(new Date(record.nextReviewAt).getTime() - start.getTime(), 30 * 24 * 60 * 60 * 1000)
-
-  record = runtime.applyTakkenAnswer(record, false, start)
-  assert.equal(new Date(record.nextReviewAt).getTime() - start.getTime(), 24 * 60 * 60 * 1000)
+test('the reason for a mistake survives a reload and damaged storage never throws', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }
+  try {
+    runtime.saveTakkenMistakeNotes({ 'h23-7': { wrongChoice: 2, reason: '漏看「合意解除」' } })
+    assert.deepEqual(runtime.loadTakkenMistakeNotes(), { 'h23-7': { wrongChoice: 2, reason: '漏看「合意解除」' } })
+    store.set('sunrise-diagnosis-takken-mistake-notes', '{broken')
+    assert.deepEqual(runtime.loadTakkenMistakeNotes(), {})
+  } finally {
+    delete globalThis.localStorage
+  }
 })
 
 test('legacy localStorage records migrate without inventing a false mastered status', () => {

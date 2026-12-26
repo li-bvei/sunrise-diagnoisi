@@ -89,7 +89,7 @@ frontend/src/
 | `/tools/pay` | 工资与役员报酬：左侧输入、右侧结果单（即 PDF）；顶部切换员工/役员；手机上可直接发送 PDF | 已实现，简化模型（2026-12-11 取代原来的两个页面） |
 | `/tools/stay-days` | 出入境记录与在日天数 | 已实现，本地保存 |
 | `/tools/takken` | 宅建今日训练：把四选一拆成单项判断卡（`utils/takkenCards.ts` 运行时从题库生成，不入库），按到期复习／弱项／新卡组卷（`utils/takkenSession.ts`） | 已实现，本地学习记录（localStorage `sunrise-diagnosis-takken-cards`） |
-| `/tools/takken-quiz` | 宅建整题练习（原刷题页；带筛选参数的旧 `/tools/takken?…` 链接会跳到这里）。选项按原题顺序显示，与解析里的①②③④一致 | 已实现，本地学习记录 |
+| `/tools/takken-quiz` | 宅建整题练习（原刷题页；带筛选参数的旧 `/tools/takken?…` 链接会跳到这里）。选项按原题顺序显示，与解析里的①②③④一致。正面只有题目、变形题、遮住的对比表和复述提示，选好答案点「翻到背面」才判对错并计入记录 | 已实现，本地学习记录 |
 | `/tools/takken-notes` | 宅建考点速查；`?sprint=1` 为“考前冲刺专项” | 已实现 |
 | `/tools/takken-analysis` | 宅建薄弱分析，支持 CSV | 已实现 |
 | `/tools/highly-skilled-pr` `/tools/j-skip` | 旧地址 | 重定向到高度人才 |
@@ -174,6 +174,7 @@ frontend/src/
 | 院校名单 | `data/universities/officialUniversities.ts` | 390 条、37 个国家/地区，脚本 `scripts/extract_official_universities.py` 生成 |
 | 宅建错题 | 宝塔 MySQL `takken_questions`（备份：`data/takken-questions.json`） | 备份快照 156 题，ID 无重复；线上以数据库为准 |
 | 宅建考点 | 宝塔 MySQL `takken_topics`（备份：`data/takken-topics.json`） | 备份快照 156 个，其中 `examSprint` 6 个；线上以数据库为准 |
+| 宅建复习卡片 | `data/takken-review-cards.json`（类型见 `types/takken.ts` 的 `TakkenReviewCard`） | 每道错题一张，按题目 `id` 对应；和题库分开存放，**改它要提交并部署**，不经过数据库。维护说明见 `TAKKEN_DATA_WORKFLOW.md` 第七节 |
 | 宅建种子文件 | `server/seed/takken-seed.sql` | 由 `npm run takken:seed` 从两个 JSON 备份生成；宝塔「导入」即可初始化数据库；只补缺失的 id、绝不覆盖已有内容，可重复导入；同目录 `takken-seed-overwrite.sql` 是覆盖版（错题内容被覆盖、错误次数保留），仅在 JSON 比数据库新时导入 |
 
 题库/考点是法律与考试业务数据，自动测试只验证结构与交互，**不能替代人工核对法条版本和答案**。数量会持续变化，线上数量以数据库为准，需要时调 `GET /api/takken/questions` 现查，不要凭本表假设。
@@ -184,6 +185,7 @@ frontend/src/
 | --- | --- | --- |
 | `sunrise-diagnosis-locale` | 中日语言偏好 | 非敏感 |
 | `sunrise-diagnosis-takken-attempts` | 宅建答题统计、复习记录 | 版本 2，有迁移，历史上限 20 |
+| `sunrise-diagnosis-takken-mistake-notes` | 宅建错因：上次答错选的肢、用户自己写的原因 | 仅当前浏览器；不写进题库，因为题库接口可公开读取 |
 | `sunrise-diagnosis-takken-exam-date` | 宅建考试日期 | 仅当前浏览器 |
 | `sunrise-diagnosis-takken-upload` | 宅建 CSV 分析结果 | 可能含用户上传的学习记录 |
 | `sunrise-diagnosis-takken-favorites` | 宅建收藏 | 仅当前浏览器 |

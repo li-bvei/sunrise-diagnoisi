@@ -726,6 +726,8 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .takken-picker-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-card); color: var(--color-text); font-size: 13px; font-weight: 600; cursor: pointer; }
 .takken-picker-trigger:hover { border-color: #a9bdc8; }
 .takken-progress-label { margin: -18px 0 20px; color: var(--color-text-secondary); font-size: 12px; text-align: right; }
+.takken-option.picked { border-color: var(--color-primary); background: var(--color-primary-light); }
+.takken-option.picked .takken-option-mark { border-color: var(--color-primary); background: var(--color-primary); color: white; }
 .takken-option.correct { border-color: #a9d3b8; background: #eef7f2; }
 .takken-option.correct .takken-option-mark { border-color: var(--color-success); background: var(--color-success); color: white; }
 .takken-option.wrong { border-color: #e0b3b3; background: #fbeeee; }
@@ -744,6 +746,24 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .takken-explain-ja { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.75; }
 .takken-takeaway { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 9px; background: #faf6ef; color: #7a5b2a; font-size: 13px; line-height: 1.7; }
 .takken-takeaway .el-icon { flex: 0 0 auto; margin-top: 2px; }
+.takken-review { display: grid; gap: 18px; margin-top: 22px; color: var(--color-text); font-size: 14px; line-height: 1.85; }
+.takken-review-question { gap: 0; margin: 0 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); font-size: 16px; }
+.takken-review h3 { margin: 0 0 4px; color: var(--color-text-secondary); font-size: 13px; font-weight: 700; }
+.takken-review p { margin: 0; white-space: pre-line; }
+.takken-review ol, .takken-review ul { display: grid; gap: 8px; margin: 0; padding-left: 1.4em; }
+.takken-review .takken-table { margin: 8px 0; background: var(--color-card); }
+.takken-review .takken-review-hint { color: var(--color-text-secondary); font-size: 12px; }
+.takken-review .takken-review-note { margin-top: 8px; padding: 10px 12px; border-radius: 9px; background: #faf6ef; color: #7a5b2a; font-size: 13px; }
+.takken-review-note b { margin-right: 8px; }
+.takken-review-q { display: block; color: var(--color-text-secondary); font-size: 13px; }
+.takken-review .takken-review-meta { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.takken-covered { color: var(--color-text-secondary); font-weight: 700; }
+.takken-reason { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-card); color: var(--color-text); font: inherit; resize: vertical; }
+.takken-reason:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.takken-flip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 22px; }
+.takken-flip .tk-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.takken-original { margin-top: 18px; }
+.takken-original summary { margin-bottom: 10px; color: var(--color-text-secondary); font-size: 13px; font-weight: 700; cursor: pointer; }
 .takken-bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 40; border-top: 1px solid var(--color-border); background: rgba(255,255,255,.97); backdrop-filter: blur(10px); box-shadow: 0 -10px 26px rgba(32,58,72,.08); }
 .takken-bottom-nav-inner { display: flex; gap: 12px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
 .takken-bottom-nav .el-button { flex: 1; margin-left: 0; min-height: 48px; }
@@ -829,6 +849,11 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
   .takken-table-cell { display: block; border-left: 0; border-top: 1px solid var(--color-border); }
   .takken-table-cell:first-child { border-top: 0; }
   .takken-table-cell-label { display: block; margin-bottom: 3px; color: var(--color-text-secondary); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+  .takken-review .takken-table-cell { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; padding: 5px 12px; border-top: 0; line-height: 1.6; }
+  .takken-review .takken-table-cell:first-child { display: block; padding-top: 9px; font-weight: 700; }
+  .takken-review .takken-table-cell:last-child { padding-bottom: 9px; }
+  .takken-review .takken-table-cell:first-child .takken-table-cell-label { display: none; }
+  .takken-review .takken-table-cell-label { margin: 0; line-height: 1.9; }
   .takken-category-grid { grid-template-columns: 1fr; }
   .takken-countdown { flex-direction: column; align-items: flex-start; }
   .takken-countdown .el-date-editor { width: 100%; }

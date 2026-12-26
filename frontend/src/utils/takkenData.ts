@@ -1,4 +1,5 @@
 import type { TakkenTopic } from '@/types/takken'
+import { loadTakkenReviewCards } from '@/utils/takkenReviewCards'
 import { setTakkenQuestionBank } from '@/utils/takkenQuestionModel'
 
 /**
@@ -22,7 +23,7 @@ let loading: Promise<void> | null = null
 export function loadTakkenData(): Promise<void> {
   if (!loading) {
     loading = (async () => {
-      const [questions, topics] = await Promise.all([fetchJson('questions'), fetchJson('topics')])
+      const [questions, topics] = await Promise.all([fetchJson('questions'), fetchJson('topics'), loadTakkenReviewCards()])
       setTakkenQuestionBank(questions)
       TAKKEN_TOPICS = Array.isArray(topics) ? (topics as TakkenTopic[]) : []
     })().catch((error) => {

@@ -1,4 +1,4 @@
-import type { TakkenAttemptMap, TakkenAttemptRecord, TakkenAttemptsStorage, TakkenUploadPayload } from '@/types/takken'
+import type { TakkenAttemptMap, TakkenAttemptRecord, TakkenAttemptsStorage, TakkenMistakeNotes, TakkenUploadPayload } from '@/types/takken'
 
 const STORAGE_KEY = 'sunrise-diagnosis-takken-attempts'
 const ATTEMPTS_VERSION = 2
@@ -119,14 +119,16 @@ export function saveTakkenCardRecords(records: TakkenAttemptMap) {
   saveRecordMap(CARDS_KEY, records)
 }
 
-/** How many days until the next review, given the answer that was just recorded. See spec:
- * wrong → 1 day; first correct → 3; two in a row → 7; three in a row → 14; four+ → 30. */
-function reviewIntervalDays(correct: boolean, consecutiveCorrectAfter: number): number {
-  if (!correct) return 1
-  if (consecutiveCorrectAfter >= 4) return 30
-  if (consecutiveCorrectAfter === 3) return 14
-  if (consecutiveCorrectAfter === 2) return 7
-  return 3
+const REVIEW_STEPS_DAYS = [1, 7, 30] as const
+
+/** How many days until the next review: 1 day → 1 week → 1 month. The first answer and every miss wait
+ * 1 day; each later day with a right answer moves one step on. Counted in days, not answers, so redoing
+ * a card right after missing it never skips the next-day review. */
+function reviewIntervalDays(history: TakkenAttemptRecord['history']): number {
+  const lastMiss = history.map((entry) => entry.result).lastIndexOf('wrong')
+  const day = (entry: { at: string }) => new Date(entry.at).toDateString()
+  const streakDays = new Set(history.slice(Math.max(lastMiss, 0)).map(day))
+  return REVIEW_STEPS_DAYS[Math.min(streakDays.size, REVIEW_STEPS_DAYS.length) - 1] ?? REVIEW_STEPS_DAYS[0]
 }
 
 /** Pure function that folds one new answer into a question's attempt record. Used by the quiz page
@@ -137,7 +139,7 @@ export function applyTakkenAnswer(previous: TakkenAttemptRecord | undefined, cor
   const nowIso = now.toISOString()
   const history = [...base.history, { result: (correct ? 'correct' : 'wrong') as 'correct' | 'wrong', at: nowIso }].slice(-MAX_HISTORY)
   const next = new Date(now)
-  next.setDate(next.getDate() + reviewIntervalDays(correct, consecutiveCorrect))
+  next.setDate(next.getDate() + reviewIntervalDays(history))
   return {
     attempts: base.attempts + 1,
     correct: base.correct + (correct ? 1 : 0),
@@ -234,5 +236,35 @@ export function saveTakkenFavorites(favorites: Set<string>) {
     localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites]))
   } catch {
     // storage unavailable — favorites just won't persist across sessions
+  }
+}
+
+const MISTAKE_NOTES_KEY = 'sunrise-diagnosis-takken-mistake-notes'
+
+/** The user's own answer and reason for a mistake. Browser-only: the question bank API is publicly readable. */
+export function loadTakkenMistakeNotes(): TakkenMistakeNotes {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(MISTAKE_NOTES_KEY) ?? '{}')
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const notes: TakkenMistakeNotes = {}
+    for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object') continue
+      const { wrongChoice, reason } = value as Record<string, unknown>
+      notes[id] = {
+        ...(typeof wrongChoice === 'number' ? { wrongChoice } : {}),
+        ...(typeof reason === 'string' ? { reason } : {}),
+      }
+    }
+    return notes
+  } catch {
+    return {}
+  }
+}
+
+export function saveTakkenMistakeNotes(notes: TakkenMistakeNotes) {
+  try {
+    localStorage.setItem(MISTAKE_NOTES_KEY, JSON.stringify(notes))
+  } catch {
+    // storage unavailable — the note stays on screen for this visit only
   }
 }

@@ -27,6 +27,47 @@ export interface TakkenQuestion {
   takeaway: string
 }
 
+/** `case` = 権利関係案例题 (variants), `table` = numbers/procedures (comparison table), `core` = rarely tested. */
+export type TakkenReviewCardType = 'case' | 'table' | 'core'
+
+export interface TakkenReviewNote {
+  kind: '更正' | '需核对'
+  text: string
+}
+
+export interface TakkenReviewTable {
+  title: string
+  /** The first column is the cue shown on the front; every other column is covered until the card is flipped. */
+  headers: string[]
+  rows: string[][]
+  law: string
+}
+
+/** Recall card for one question (data/takken-review-cards.json). Kept apart from the question bank so
+ * the original question, explanation and records are never rewritten. */
+export interface TakkenReviewCard {
+  type: TakkenReviewCardType
+  topic: string
+  importance: '高' | '中' | '低'
+  question: string
+  variants?: { q: string; a: string }[]
+  recall?: string
+  /** Key into the file's `tables`; several questions on one 考点 share a table. */
+  table?: string
+  answer: string
+  confusions?: string[]
+  notes?: TakkenReviewNote[]
+}
+
+/** What only the user can fill in, saved per question in this browser. */
+export interface TakkenMistakeNote {
+  /** Option number (1-4) picked the last time this question was answered wrongly. */
+  wrongChoice?: number
+  reason?: string
+}
+
+export type TakkenMistakeNotes = Record<string, TakkenMistakeNote>
+
 export type TakkenAnswerResult = 'correct' | 'wrong'
 
 /** Outcome of one judgement card in a training session; `guess` is a right answer the user didn't know. */
