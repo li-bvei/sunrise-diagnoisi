@@ -174,3 +174,26 @@ export interface TakkenUploadPayload {
   uploadedAt: string
   records: TakkenUploadRecord[]
 }
+
+export interface TakkenDailyLogEntry {
+  /** Card id (`q#1`) or question id (`r08-1`). */
+  itemId: string
+  questionId: string
+  coreTopicId: string
+  kind: 'card' | 'question' | 'mock'
+  result: 'correct' | 'wrong' | 'guess'
+  reasonTag?: string
+  at: string
+}
+
+export interface TakkenMockExamRecord {
+  id: string
+  label: string
+  takenAt: string
+  durationSec: number
+  total: number
+  score: number
+  byCategory: Record<string, { correct: number; total: number }>
+  wrongQuestionIds: string[]
+  flaggedQuestionIds: string[]
+}

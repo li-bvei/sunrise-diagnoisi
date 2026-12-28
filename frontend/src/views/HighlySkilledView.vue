@@ -289,7 +289,7 @@ const potentialPointChecks = computed(() => {
   const range = (max: number) => `0～${max}${zh.value ? '分' : '点'}`
   if (form.education === null) checks.push({ label: zh.value ? '学历及学位' : '学歴・学位', points: range(form.activity === 'management' ? 20 : 30) })
   if (form.experienceYears === null) checks.push({ label: zh.value ? '相关工作年限' : '関連実務経験', points: range(form.activity === 'academic' ? 15 : form.activity === 'professional' ? 20 : 25) })
-  if (form.annualIncome === null) checks.push({ label: zh.value ? '予定年收' : '予定年収', points: range(form.activity === 'management' ? 50 : 40) })
+  if (form.annualIncome === null) checks.push({ label: zh.value ? '预计年收入' : '予定年収', points: range(form.activity === 'management' ? 50 : 40) })
   if (form.activity !== 'management' && age.value === null) checks.push({ label: zh.value ? '年龄' : '年齢', points: range(15) })
   if (form.japaneseLevel === null) checks.push({ label: zh.value ? '日语能力' : '日本語能力', points: range(15) })
   if (form.activity !== 'management' && form.researchAchievements === null) checks.push({ label: zh.value ? '研究成果' : '研究実績', points: range(form.activity === 'academic' ? 25 : 15) })

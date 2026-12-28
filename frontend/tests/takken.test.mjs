@@ -155,7 +155,7 @@ test('a wrong answer after mastery resets it back into the weak/needs-review sta
   assert.equal(runtime.needsReview(record), true)
 })
 
-test('reviews come back after 1 day, 1 week, 1 month, and a miss starts over at 1 day', () => {
+test('reviews come back after 1d, 3d, 7d, 15d, 30d, and a miss starts over at 1 day', () => {
   // Each answer is [day, correct]; returns how many days after that answer the next review falls.
   const run = (...answers) => {
     let record
@@ -165,11 +165,11 @@ test('reviews come back after 1 day, 1 week, 1 month, and a miss starts over at 
       return Math.round((new Date(record.nextReviewAt).getTime() - now.getTime()) / 86_400_000)
     })
   }
-  assert.deepEqual(run([1, true], [2, true], [9, true], [40, true]), [1, 7, 30, 30])
-  assert.deepEqual(run([1, false], [2, true], [9, true], [40, true]), [1, 7, 30, 30])
-  assert.deepEqual(run([1, true], [2, true], [9, false], [10, true], [17, true]), [1, 7, 1, 7, 30])
+  assert.deepEqual(run([1, true], [2, true], [5, true], [12, true], [27, true], [60, true]), [1, 3, 7, 15, 30, 30])
+  assert.deepEqual(run([1, false], [2, true], [5, true], [12, true], [27, true]), [1, 3, 7, 15, 30])
+  assert.deepEqual(run([1, true], [2, true], [9, false], [10, true], [13, true]), [1, 3, 1, 3, 7])
   // Redoing a card on the same day must not skip the next-day review.
-  assert.deepEqual(run([1, false], [1, true], [1, true], [2, true]), [1, 1, 1, 7])
+  assert.deepEqual(run([1, false], [1, true], [1, true], [2, true]), [1, 1, 1, 3])
 })
 
 test('the reason for a mistake survives a reload and damaged storage never throws', () => {

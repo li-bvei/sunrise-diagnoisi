@@ -57,7 +57,7 @@ export function normalizeSchoolName(value: string) {
     .replace(/[\s.,'’"`´()（）[\]{}:/\\\-_·・]+/g, '')
 }
 
-export function searchUniversityRecords(countryCode: string, query: string, limit = 20): UniversitySearchResult {
+export function searchUniversityRecords(countryCode: string, query: string, limit = 20, locale: 'zh-CN' | 'ja-JP' = 'zh-CN'): UniversitySearchResult {
   const normalized = normalizeSchoolName(query)
   if (normalized.length < 2) return { results: [], total: 0, tooMany: false }
 
@@ -66,8 +66,7 @@ export function searchUniversityRecords(countryCode: string, query: string, limi
     .flatMap((university) => {
       const names = [
         ...university.names.en,
-        ...university.names.zh,
-        ...university.names.ja,
+        ...(locale === 'ja-JP' ? [...university.names.ja, ...university.names.zh] : [...university.names.zh, ...university.names.ja]),
         ...university.names.aliases,
       ]
       const candidates = names.map((name) => ({ name, normalized: normalizeSchoolName(name) }))

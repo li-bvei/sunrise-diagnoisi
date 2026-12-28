@@ -45,17 +45,22 @@ function extractHyperlinkLabel(raw: string): { label: string; url: string | null
   return { label: raw.trim(), url: null }
 }
 
-export class TakkenCsvParseError extends Error {}
+/** Carries the reason, not a sentence: the page words it in the current language. */
+export class TakkenCsvParseError extends Error {
+  constructor(readonly reason: 'empty' | 'columns' | 'records', readonly columns: string[] = []) {
+    super(`CSV import failed: ${[reason, ...columns].join(' ')}`)
+  }
+}
 
 export function parseTakkenCsv(text: string): TakkenUploadRecord[] {
   const lines = text.split(/\r\n|\n|\r/).filter((line) => line.trim().length > 0)
-  if (lines.length < 2) throw new TakkenCsvParseError('文件内容为空或缺少表头。')
+  if (lines.length < 2) throw new TakkenCsvParseError('empty')
 
   const headerLine = lines[0]
-  if (!headerLine) throw new TakkenCsvParseError('文件内容为空或缺少表头。')
+  if (!headerLine) throw new TakkenCsvParseError('empty')
   const headers = parseCsvLine(headerLine).map((header) => header.trim())
   const missing = REQUIRED_HEADERS.filter((required) => !headers.includes(required))
-  if (missing.length > 0) throw new TakkenCsvParseError(`缺少必要的列：${missing.join('、')}`)
+  if (missing.length > 0) throw new TakkenCsvParseError('columns', missing)
 
   const columnIndex = (name: string) => headers.indexOf(name)
   const dateIndex = columnIndex('学習日')
@@ -83,7 +88,7 @@ export function parseTakkenCsv(text: string): TakkenUploadRecord[] {
     })
   }
 
-  if (records.length === 0) throw new TakkenCsvParseError('没有解析到有效的作答记录。')
+  if (records.length === 0) throw new TakkenCsvParseError('records')
   return records
 }
 

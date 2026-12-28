@@ -1,4 +1,12 @@
-import type { TakkenAttemptMap, TakkenAttemptRecord, TakkenAttemptsStorage, TakkenMistakeNotes, TakkenUploadPayload } from '@/types/takken'
+import type {
+  TakkenAttemptMap,
+  TakkenAttemptRecord,
+  TakkenAttemptsStorage,
+  TakkenDailyLogEntry,
+  TakkenMistakeNotes,
+  TakkenMockExamRecord,
+  TakkenUploadPayload,
+} from '@/types/takken'
 
 const STORAGE_KEY = 'sunrise-diagnosis-takken-attempts'
 const ATTEMPTS_VERSION = 2
@@ -119,11 +127,11 @@ export function saveTakkenCardRecords(records: TakkenAttemptMap) {
   saveRecordMap(CARDS_KEY, records)
 }
 
-const REVIEW_STEPS_DAYS = [1, 7, 30] as const
+const REVIEW_STEPS_DAYS = [1, 3, 7, 15, 30] as const
 
-/** How many days until the next review: 1 day → 1 week → 1 month. The first answer and every miss wait
- * 1 day; each later day with a right answer moves one step on. Counted in days, not answers, so redoing
- * a card right after missing it never skips the next-day review. */
+/** How many days until the next review: 1d → 3d → 7d → 15d → 30d. The first answer and every miss
+ * wait 1 day; each later distinct day with a right answer moves one step forward. Counted in distinct
+ * days rather than raw answers so redoing a card right after missing it never skips tomorrow's review. */
 function reviewIntervalDays(history: TakkenAttemptRecord['history']): number {
   const lastMiss = history.map((entry) => entry.result).lastIndexOf('wrong')
   const day = (entry: { at: string }) => new Date(entry.at).toDateString()
@@ -267,4 +275,82 @@ export function saveTakkenMistakeNotes(notes: TakkenMistakeNotes) {
   } catch {
     // storage unavailable — the note stays on screen for this visit only
   }
+}
+
+export const TAKKEN_REASON_PRESETS = [
+  '漏看例外/但书',
+  '记混数字/期限',
+  '主体/对象搞错',
+  '法条未记牢',
+  '日语理解偏差',
+  '蒙对/不确定',
+] as const
+
+const DAILY_LOG_KEY = 'sunrise-diagnosis-takken-daily-log'
+const MAX_DAILY_LOG_ENTRIES = 600
+
+export function loadTakkenDailyLog(): TakkenDailyLogEntry[] {
+  try {
+    const raw = localStorage.getItem(DAILY_LOG_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is TakkenDailyLogEntry =>
+      !!item && typeof item === 'object' && typeof (item as TakkenDailyLogEntry).questionId === 'string',
+    )
+  } catch {
+    return []
+  }
+}
+
+export function appendTakkenDailyLog(entry: TakkenDailyLogEntry): TakkenDailyLogEntry[] {
+  const current = loadTakkenDailyLog()
+  const next = [...current, entry].slice(-MAX_DAILY_LOG_ENTRIES)
+  try {
+    localStorage.setItem(DAILY_LOG_KEY, JSON.stringify(next))
+  } catch {
+    // storage unavailable
+  }
+  return next
+}
+
+export function getTodayDateStamp(now: Date = new Date()): string {
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function isSameLocalDay(iso: string, now: Date = new Date()): boolean {
+  const date = new Date(iso)
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  )
+}
+
+const MOCK_HISTORY_KEY = 'sunrise-diagnosis-takken-mock-history'
+const MAX_MOCK_HISTORY = 20
+
+export function loadTakkenMockHistory(): TakkenMockExamRecord[] {
+  try {
+    const raw = localStorage.getItem(MOCK_HISTORY_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as TakkenMockExamRecord[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveTakkenMockRecord(record: TakkenMockExamRecord): TakkenMockExamRecord[] {
+  const current = loadTakkenMockHistory()
+  const next = [record, ...current].slice(0, MAX_MOCK_HISTORY)
+  try {
+    localStorage.setItem(MOCK_HISTORY_KEY, JSON.stringify(next))
+  } catch {
+    // storage unavailable
+  }
+  return next
 }

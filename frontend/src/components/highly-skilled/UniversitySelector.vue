@@ -11,7 +11,7 @@ const props = defineProps<{
   educationAllowsBonus: boolean
 }>()
 const model = defineModel<UniversitySelection>({ required: true })
-const search = computed(() => searchUniversityRecords(model.value.countryCode, model.value.searchText))
+const search = computed(() => searchUniversityRecords(model.value.countryCode, model.value.searchText, 20, props.locale))
 const selected = computed(() => universities.find((item) => item.id === model.value.universityId))
 const zh = computed(() => props.locale === 'zh-CN')
 
@@ -20,6 +20,13 @@ watch(() => [model.value.countryCode, model.value.searchText], () => {
     model.value.universityId = null
   }
 })
+
+/** A hit on the other language's name (someone typed Chinese on the Japanese page) needs no echo. */
+function matchedNameInLocale({ university, matchedName }: (typeof search.value.results)[number]): boolean {
+  const { zh: chinese, ja: japanese } = university.names
+  const [own, other] = zh.value ? [chinese, japanese] : [japanese, chinese]
+  return matchedName !== university.officialName && (own.includes(matchedName) || !other.includes(matchedName))
+}
 
 function choose(id: string) {
   model.value.universityId = id
@@ -68,7 +75,7 @@ function choose(id: string) {
           <strong>{{ getUniversityDisplayName(match.university, props.locale) }}</strong>
           <small v-if="getUniversityDisplayName(match.university, props.locale) !== match.university.officialName">{{ match.university.officialName }} · {{ match.university.countryCode }}</small>
           <small v-else>{{ match.university.countryCode }} · {{ zh ? '官方英文名称' : '公式英語名' }}</small>
-          <small v-if="match.matchedName !== match.university.officialName">
+          <small v-if="matchedNameInLocale(match)">
             {{ zh ? '匹配名称' : '一致した名称' }}：{{ match.matchedName }}
           </small>
         </span>

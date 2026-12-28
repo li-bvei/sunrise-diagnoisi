@@ -5,12 +5,16 @@ import { CircleCheck, CircleClose, List, Star, StarFilled } from '@element-plus/
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
 import TakkenTagFilter from '@/components/takken/TakkenTagFilter.vue'
 import TakkenQuestionPicker from '@/components/takken/TakkenQuestionPicker.vue'
-import TakkenReviewBack from '@/components/takken/TakkenReviewBack.vue'
 import TakkenReviewFront from '@/components/takken/TakkenReviewFront.vue'
+import TakkenExplainList from '@/components/takken/TakkenExplainList.vue'
+import TakkenKnowledgeCapsule from '@/components/takken/TakkenKnowledgeCapsule.vue'
 import { TAKKEN_QUESTIONS, splitTakkenExplain } from '@/utils/takkenQuestionModel'
 import { takkenReviewCard, takkenReviewTable } from '@/utils/takkenReviewCards'
+import { findTransferQuestions, resolveCoreTopic } from '@/utils/takkenKnowledge'
+import { useTakkenDisplay } from '@/utils/takkenI18n'
 import type { TakkenAttemptMap, TakkenMistakeNotes, TakkenPracticeMode, TakkenQuestion } from '@/types/takken'
 import {
+  appendTakkenDailyLog,
   applyTakkenAnswer,
   isDueToday,
   isMastered,
@@ -23,7 +27,10 @@ import {
   saveTakkenFavorites,
   saveTakkenMistakeNotes,
 } from '@/utils/takkenStorage'
+import { takkenTagKey } from '@/data/takkenLabels'
 import { classifyTakkenTag, type TakkenCategory } from '@/utils/takkenCategories'
+
+const { displayMode, t, tagName, topicName, optionName } = useTakkenDisplay()
 
 const questions = TAKKEN_QUESTIONS
 const questionMap = new Map(questions.map((question) => [question.id, question]))
@@ -60,17 +67,17 @@ function shuffle<T>(list: T[]): T[] {
 }
 
 const route = useRoute()
+const initialCoreTopicParam = typeof route.query.coreTopic === 'string' ? route.query.coreTopic : null
 const initialTag = typeof route.query.tag === 'string' ? route.query.tag : null
 const initialCategoryParam = typeof route.query.category === 'string' ? (route.query.category as TakkenCategory) : null
-// A link can target a whole subject ("category") without pinning to one specific tag — used by the
-// weakness-analysis page's "去练习" buttons, which point at "this subject's still-needs-review
-// questions" rather than one narrow tag.
+const selectedCoreTopic = ref<string | null>(initialCoreTopicParam)
 const selectedCategory = ref<TakkenCategory | null>(initialTag ? classifyTakkenTag(initialTag) : initialCategoryParam)
 const selectedTag = ref<string | null>(initialTag)
 
 const filteredQuestions = computed(() => {
   return questions.filter((question) => {
-    if (selectedTag.value) return question.tag === selectedTag.value
+    if (selectedCoreTopic.value) return resolveCoreTopic(question.tag, question.title, question.stem).id === selectedCoreTopic.value
+    if (selectedTag.value) return takkenTagKey(question.tag) === takkenTagKey(selectedTag.value)
     if (selectedCategory.value) return classifyTakkenTag(question.tag) === selectedCategory.value
     return true
   })
@@ -95,9 +102,6 @@ const mode = ref<TakkenPracticeMode>(initialMode)
 const orderIds = ref<string[]>(buildOrder(initialMode))
 const currentIndex = ref(0)
 
-// A link can also target one exact question (e.g. the analysis page's "反复出错" list) — jump to
-// it directly regardless of the current filter/mode; fall back to the full bank if it isn't in the
-// filtered/mode queue (say, a "只练错题" link to a question that's since been mastered).
 const initialQuestionId = typeof route.query.question === 'string' ? route.query.question : null
 if (initialQuestionId) {
   const indexInOrder = orderIds.value.indexOf(initialQuestionId)
@@ -110,11 +114,6 @@ if (initialQuestionId) {
   }
 }
 
-/** Entering a new practice run (mode switch or filter change) should always present its questions
- * as freshly answerable — a question can be in the "只练错题" queue precisely because it was already
- * answered (wrongly) in a previous run, so leaving old session answers in place would show it as
- * disabled with stale feedback instead of ready to retry. The permanent attempts/mastery history in
- * `attempts` is untouched; only the current-visit answered/disabled state is cleared. */
 function clearSessionAnswers() {
   for (const key of Object.keys(sessionAnswers)) delete sessionAnswers[key]
 }
@@ -127,6 +126,7 @@ function setMode(target: TakkenPracticeMode) {
 }
 
 watch([selectedCategory, selectedTag], () => {
+  selectedCoreTopic.value = null
   orderIds.value = buildOrder(mode.value)
   currentIndex.value = 0
   clearSessionAnswers()
@@ -141,10 +141,11 @@ const orderedQuestions = computed<TakkenQuestion[]>(() => {
   return list
 })
 const currentQuestion = computed<TakkenQuestion | undefined>(() => orderedQuestions.value[currentIndex.value])
+const currentCoreTopic = computed(() =>
+  currentQuestion.value ? resolveCoreTopic(currentQuestion.value.tag, currentQuestion.value.title, currentQuestion.value.stem) : null,
+)
 const progressLabel = computed(() => (orderedQuestions.value.length === 0 ? '' : `${currentIndex.value + 1} / ${orderedQuestions.value.length}`))
 
-// Options stay in the exam's own order: the explanations refer to them as ①②③④, and count questions
-// (「一つ・二つ…」) only read correctly that way.
 const displayOptions = computed(() => currentQuestion.value?.options ?? [])
 const explainParts = computed(() => splitTakkenExplain(currentQuestion.value?.explain ?? ''))
 const OPTION_MARKS = '①②③④'
@@ -168,9 +169,6 @@ function letterForOptionId(optionId: string | undefined): string | null {
 const selectedLetter = computed(() => letterForOptionId(selectedOptionId.value))
 const correctLetter = computed(() => letterForOptionId(currentQuestion.value?.correctOptionId))
 
-/** Shown as a collapsed, secondary line above the stem when a question already has practice
- * history but hasn't been (re)answered in the current run yet — keeps the history visible without
- * blocking the options or forcing a scroll to a "再练一次" button buried in the old feedback. */
 const previousAttemptSummary = computed(() => {
   const question = currentQuestion.value
   if (!question || hasAnswered.value) return null
@@ -181,10 +179,13 @@ const previousAttemptSummary = computed(() => {
 
 const reviewCard = computed(() => (currentQuestion.value ? takkenReviewCard(currentQuestion.value.id) : undefined))
 const reviewTable = computed(() => takkenReviewTable(reviewCard.value))
+const transferQuestions = computed(() =>
+  currentQuestion.value
+    ? findTransferQuestions(currentQuestion.value, questions, attempts, takkenReviewCard, 3)
+    : [],
+)
 const mistakeNotes = reactive<TakkenMistakeNotes>(loadTakkenMistakeNotes())
 
-/** The option marked on the front. Nothing is judged or recorded until the card is flipped, so the user
- * can say the rule and the variants out loud before any answer is on screen. */
 const pickedOptionId = ref<string | null>(null)
 watch(() => currentQuestion.value?.id, () => { pickedOptionId.value = null })
 
@@ -204,6 +205,15 @@ function flipCard() {
   sessionAnswers[question.id] = optionId
   attempts[question.id] = applyTakkenAnswer(attempts[question.id], correct)
   saveTakkenAttempts(attempts)
+  const core = resolveCoreTopic(question.tag, question.title, question.stem)
+  appendTakkenDailyLog({
+    itemId: question.id,
+    questionId: question.id,
+    coreTopicId: core.id,
+    kind: 'question',
+    result: correct ? 'correct' : 'wrong',
+    at: new Date().toISOString(),
+  })
 }
 
 function saveReason(reason: string) {
@@ -215,11 +225,9 @@ function saveReason(reason: string) {
 
 const nextReviewLabel = computed(() => {
   const due = currentQuestion.value ? attempts[currentQuestion.value.id]?.nextReviewAt : null
-  return due ? new Date(due).toLocaleDateString('sv-SE') : '待填写'
+  return due ? new Date(due).toLocaleDateString('sv-SE') : t('待填写', '未設定')
 })
 
-/** "再练一次" — clears just this question's session answer so the options become clickable again;
- * the next flip still goes through flipCard and creates a brand-new attempt record entry. */
 function retryCurrentQuestion() {
   const question = currentQuestion.value
   if (!question) return
@@ -238,14 +246,10 @@ function optionState(optionId: string): string {
 
 const isLastQuestion = computed(() => currentIndex.value >= orderedQuestions.value.length - 1)
 const nextButtonLabel = computed(() => {
-  if (isLastQuestion.value) return '已是最后一题'
-  return hasAnswered.value ? '下一题' : '跳过'
+  if (isLastQuestion.value) return t('已是最后一题', '最後の問題です')
+  return hasAnswered.value ? t('下一题', '次の問題') : t('跳过', 'スキップ')
 })
 
-// Every question-switching action (prev/next/picker/hero CTA) must land the user on the new
-// question's title, not wherever the page happened to be scrolled to — otherwise "下一题" from the
-// bottom bar drops straight into the footer on mobile. Scroll first, then move focus without
-// re-triggering a second scroll, and let the aria-live progress label announce the change.
 const cardRef = ref<HTMLElement | null>(null)
 function focusCard() {
   nextTick(() => {
@@ -279,9 +283,9 @@ function selectFromPicker(questionId: string) {
 
 const dueTodayCount = computed(() => questions.filter((question) => isDueToday(attempts[question.id])).length)
 const heroCtaLabel = computed(() => {
-  if (dueTodayCount.value > 0) return `先复习今日到期题（${dueTodayCount.value}）`
-  if (totalAttempts.value === 0) return '开始刷题'
-  return '继续刷题'
+  if (dueTodayCount.value > 0) return t(`先复习今日到期题（${dueTodayCount.value}）`, `本日の復習期限から始める（${dueTodayCount.value}）`)
+  if (totalAttempts.value === 0) return t('开始刷题', '演習を始める')
+  return t('继续刷题', '演習を続ける')
 })
 function heroCtaAction() {
   if (dueTodayCount.value > 0 && mode.value !== 'dueToday') setMode('dueToday')
@@ -294,12 +298,14 @@ function heroCtaAction() {
     <section class="page-hero compact takken-hero">
       <div class="container takken-hero-inner">
         <div class="takken-hero-text">
-          <span class="eyebrow">宅建整题练习</span>
-          <h1>宅地建物取引士 过去问练习</h1>
+          <span class="eyebrow">{{ t('宅建整题练习', '宅建 過去問演習') }}</span>
+          <h1>{{ t('宅地建物取引士 过去问练习', '宅地建物取引士 4肢択一演習') }}</h1>
         </div>
         <div class="takken-hero-actions">
           <el-button type="primary" size="large" @click="heroCtaAction">{{ heroCtaLabel }}</el-button>
-          <span v-if="totalAttempts > 0" class="takken-hero-status">仍需复习 {{ needsReviewCount }} · 已掌握 {{ masteredCount }}</span>
+          <span v-if="totalAttempts > 0" class="takken-hero-status">
+            {{ t(`仍需复习 ${needsReviewCount} · 已掌握 ${masteredCount}`, `要復習 ${needsReviewCount} ・ 定着済 ${masteredCount}`) }}
+          </span>
         </div>
       </div>
     </section>
@@ -309,10 +315,10 @@ function heroCtaAction() {
         <TakkenSubnav />
 
         <div class="takken-stats">
-          <div class="takken-stat"><strong>{{ totalAttempts }}</strong><span>累计练习次数</span></div>
-          <div class="takken-stat"><strong>{{ totalAttempts === 0 ? '--' : `${accuracy}%` }}</strong><span>正确率</span></div>
-          <div class="takken-stat"><strong>{{ needsReviewCount }}</strong><span>仍需复习</span></div>
-          <div class="takken-stat"><strong>{{ masteredCount }}</strong><span>已掌握</span></div>
+          <div class="takken-stat"><strong>{{ totalAttempts }}</strong><span>{{ t('累计练习次数', '累計演習回数') }}</span></div>
+          <div class="takken-stat"><strong>{{ totalAttempts === 0 ? '--' : `${accuracy}%` }}</strong><span>{{ t('正确率', '正答率') }}</span></div>
+          <div class="takken-stat"><strong>{{ needsReviewCount }}</strong><span>{{ t('仍需复习', '要復習') }}</span></div>
+          <div class="takken-stat"><strong>{{ masteredCount }}</strong><span>{{ t('已掌握', '定着済') }}</span></div>
         </div>
 
         <TakkenTagFilter
@@ -325,110 +331,132 @@ function heroCtaAction() {
 
         <div class="filter-bar takken-mode-bar">
           <div class="filter-pills takken-pills-wrap">
-            <button type="button" :class="{ active: mode === 'all' }" @click="setMode('all')">全部题目</button>
-            <button type="button" :class="{ active: mode === 'wrong' }" @click="setMode('wrong')">只练错题</button>
-            <button type="button" :class="{ active: mode === 'dueToday' }" @click="setMode('dueToday')">今日到期复习</button>
-            <button type="button" :class="{ active: mode === 'unpracticed' }" @click="setMode('unpracticed')">未练习题</button>
-            <button type="button" :class="{ active: mode === 'favorites' }" @click="setMode('favorites')">已收藏题</button>
-            <button type="button" :class="{ active: mode === 'random' }" @click="setMode('random')">随机顺序</button>
+            <button type="button" :class="{ active: mode === 'all' }" @click="setMode('all')">{{ t('全部题目', '全問題') }}</button>
+            <button type="button" :class="{ active: mode === 'wrong' }" @click="setMode('wrong')">{{ t('只练错题', '要復習のみ') }}</button>
+            <button type="button" :class="{ active: mode === 'dueToday' }" @click="setMode('dueToday')">{{ t('今日到期复习', '本日の復習期限') }}</button>
+            <button type="button" :class="{ active: mode === 'unpracticed' }" @click="setMode('unpracticed')">{{ t('未练习题', '未演習') }}</button>
+            <button type="button" :class="{ active: mode === 'favorites' }" @click="setMode('favorites')">{{ t('已收藏题', 'お気に入り') }}</button>
+            <button type="button" :class="{ active: mode === 'random' }" @click="setMode('random')">{{ t('随机顺序', 'ランダム') }}</button>
           </div>
-          <button type="button" class="takken-picker-trigger" @click="pickerVisible = true"><el-icon><List /></el-icon>选题</button>
+          <button type="button" class="takken-picker-trigger" @click="pickerVisible = true">
+            <el-icon><List /></el-icon>{{ t('选题', '一覧') }}
+          </button>
         </div>
         <p v-if="progressLabel" class="takken-progress-label" role="status" aria-live="polite">{{ progressLabel }}</p>
 
         <div v-if="!currentQuestion" class="takken-empty">
           <el-icon :size="34"><CircleCheck /></el-icon>
-          <h3>{{ filteredQuestions.length === 0 ? '这个分类下还没有题目' : '这个范围内暂时没有题目' }}</h3>
-          <p v-if="filteredQuestions.length > 0">切换到其他筛选条件，或直接选一个新的练习范围：</p>
-          <p v-else>试试切换到其他分类，或选择"全部类型"。</p>
+          <h3>{{ filteredQuestions.length === 0 ? t('这个分类下还没有题目', 'この分類に問題がありません') : t('这个范围内暂时没有题目', 'この条件に該当する問題がありません') }}</h3>
+          <p v-if="filteredQuestions.length > 0">{{ t('切换到其他筛选条件，或直接选一个新的练习范围：', '他のフィルターに切り替えるか、別の問題を選んでください：') }}</p>
+          <p v-else>{{ t('试试切换到其他分类，或选择"全部类型"。', '他の科目に切り替えるか「全科目」を選んでください。') }}</p>
           <div v-if="filteredQuestions.length > 0" class="takken-empty-actions">
-            <el-button size="default" @click="setMode('unpracticed')">去做未练习题</el-button>
-            <el-button size="default" @click="pickerVisible = true">去选题</el-button>
-            <el-button size="default" @click="setMode('all')">查看全部题目</el-button>
+            <el-button size="default" @click="setMode('unpracticed')">{{ t('去做未练习题', '未演習問題へ') }}</el-button>
+            <el-button size="default" @click="pickerVisible = true">{{ t('去选题', '問題一覧へ') }}</el-button>
+            <el-button size="default" @click="setMode('all')">{{ t('查看全部题目', '全問題を見る') }}</el-button>
           </div>
         </div>
 
         <div v-else ref="cardRef" class="takken-card-anchor" tabindex="-1">
           <Transition name="tk-swap" mode="out-in">
-          <div :key="currentQuestion.id" class="takken-card" :class="{ 'is-right': hasAnswered && isCorrect, 'is-wrong': hasAnswered && !isCorrect }">
-            <div class="takken-card-head">
-              <span class="takken-tag">{{ currentQuestion.tag }}</span>
-              <span class="takken-title">{{ currentQuestion.title }}</span>
-              <span v-if="currentQuestion.timesReported >= 2" class="takken-priority-flag">🔥 重点关注 · 已记录 {{ currentQuestion.timesReported }} 次</span>
-              <button type="button" class="takken-favorite-toggle" :aria-label="favorites.has(currentQuestion.id) ? '取消收藏' : '收藏本题'" @click="toggleFavorite(currentQuestion.id)">
-                <el-icon :size="18"><StarFilled v-if="favorites.has(currentQuestion.id)" /><Star v-else /></el-icon>
-              </button>
-            </div>
-            <details v-if="previousAttemptSummary" class="takken-prev-result">
-              <summary>上次作答：{{ previousAttemptSummary.lastResult === 'correct' ? '答对' : '答错' }} · 已练习 {{ previousAttemptSummary.attempts }} 次</summary>
-              <p>本题当前状态为"仍需复习"，可以直接重新作答，不会影响之前的记录。</p>
-            </details>
-            <section v-if="reviewCard" class="takken-review takken-review-question">
-              <h3>题目</h3>
-              <p>{{ reviewCard.question }}</p>
-            </section>
-            <p class="takken-stem">{{ currentQuestion.stem }}</p>
-            <div class="takken-options">
-              <button
-                v-for="(option, displayIndex) in displayOptions"
-                :key="option.id"
-                type="button"
-                class="takken-option"
-                :class="optionState(option.id)"
-                :disabled="hasAnswered"
-                :aria-pressed="!hasAnswered && option.id === pickedOptionId"
-                @click="pickedOptionId = option.id"
-              >
-                <span class="takken-option-mark">{{ displayIndex + 1 }}</span>
-                <span class="takken-option-body">
-                  {{ option.text }}
-                  <em v-if="hasAnswered && option.explainZh" class="takken-option-explain">{{ option.explainZh }}</em>
+            <div :key="currentQuestion.id" class="takken-card" :class="{ 'is-right': hasAnswered && isCorrect, 'is-wrong': hasAnswered && !isCorrect }">
+              <div class="takken-card-head">
+                <span class="takken-tag">{{ currentCoreTopic ? topicName(currentCoreTopic) : tagName(currentQuestion.tag) }}</span>
+                <span class="takken-title">{{ currentQuestion.title }}</span>
+                <span v-if="currentQuestion.timesReported >= 2" class="takken-priority-flag">
+                  🔥 {{ t(`重点关注 · 已记录 ${currentQuestion.timesReported} 次`, `要注意ミス ・ ${currentQuestion.timesReported} 回`) }}
                 </span>
-                <span v-if="hasAnswered && option.id === currentQuestion.correctOptionId" class="takken-option-flag correct">正确答案</span>
-                <span v-else-if="hasAnswered && option.id === selectedOptionId" class="takken-option-flag wrong">你的选择</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  class="takken-favorite-toggle"
+                  :aria-label="favorites.has(currentQuestion.id) ? t('取消收藏', 'お気に入り解除') : t('收藏本题', 'お気に入りに追加')"
+                  @click="toggleFavorite(currentQuestion.id)"
+                >
+                  <el-icon :size="18"><StarFilled v-if="favorites.has(currentQuestion.id)" /><Star v-else /></el-icon>
+                </button>
+              </div>
 
-            <template v-if="!hasAnswered">
-              <TakkenReviewFront v-if="reviewCard" :card="reviewCard" :table="reviewTable" />
-              <div class="takken-flip">
-                <button type="button" class="tk-primary" :disabled="!pickedOptionId" @click="flipCard">翻到背面</button>
-                <span v-if="!pickedOptionId" class="tk-note">先选一个答案，再翻面核对</span>
-              </div>
-            </template>
-
-            <div v-else class="takken-feedback" :class="isCorrect ? 'correct' : 'wrong'" aria-live="polite">
-              <div class="takken-feedback-title" :class="isCorrect ? 'correct' : 'wrong'">
-                <el-icon><CircleCheck v-if="isCorrect" /><CircleClose v-else /></el-icon>
-                {{ isCorrect ? '答对了' : '答错了' }}
-              </div>
-              <div v-if="!reviewCard" class="takken-feedback-summary">
-                <span>你的答案：<strong>{{ selectedLetter }}</strong></span>
-                <span v-if="!isCorrect">正确答案：<strong>{{ correctLetter }}</strong></span>
-              </div>
-              <TakkenReviewBack
-                v-if="reviewCard"
-                :card="reviewCard"
-                :table="reviewTable"
-                :choice="optionNumber(selectedOptionId)"
-                :correct="isCorrect"
-                :note="mistakeNotes[currentQuestion.id]"
-                :next-review="nextReviewLabel"
-                @reason="saveReason"
-              />
-              <details class="takken-original" :open="!reviewCard">
-                <summary>原解析和口诀</summary>
-                <div class="takken-explain">
-                  <p v-for="(part, index) in explainParts" :key="index">
-                    <span>{{ part.zh }}</span>
-                    <span v-if="part.ja" class="takken-explain-ja" lang="ja">{{ part.ja }}</span>
-                  </p>
-                </div>
-                <div class="takken-takeaway"><el-icon><Star /></el-icon><span>{{ currentQuestion.takeaway }}</span></div>
+              <details v-if="previousAttemptSummary" class="takken-prev-result">
+                <summary>
+                  {{
+                    t(
+                      `上次作答：${previousAttemptSummary.lastResult === 'correct' ? '答对' : '答错'} · 已练习 ${previousAttemptSummary.attempts} 次`,
+                      `前回：${previousAttemptSummary.lastResult === 'correct' ? '正解' : '不正解'} ・ 演習 ${previousAttemptSummary.attempts} 回`,
+                    )
+                  }}
+                </summary>
+                <p>{{ t('本题当前状态为"仍需复习"，可以直接重新作答，不会影响之前的记录。', 'このまま再解答できます。過去の履歴は保持されます。') }}</p>
               </details>
-              <button type="button" class="text-link takken-retry" @click="retryCurrentQuestion">再练一次</button>
+
+              <!-- Chinese prompt summary is shown only outside pure Japanese mode -->
+              <section v-if="reviewCard && displayMode !== 'ja'" class="takken-review takken-review-question">
+                <h3>{{ t('题目导读', '論点ガイド') }}</h3>
+                <p>{{ reviewCard.question }}</p>
+              </section>
+
+              <p class="takken-stem" lang="ja">{{ currentQuestion.stem }}</p>
+
+              <div class="takken-options">
+                <button
+                  v-for="(option, displayIndex) in displayOptions"
+                  :key="option.id"
+                  type="button"
+                  class="takken-option"
+                  :class="optionState(option.id)"
+                  :disabled="hasAnswered"
+                  :aria-pressed="!hasAnswered && option.id === pickedOptionId"
+                  @click="pickedOptionId = option.id"
+                >
+                  <span class="takken-option-mark">{{ displayIndex + 1 }}</span>
+                  <span class="takken-option-body" lang="ja">
+                    {{ option.text }}
+                    <em v-if="hasAnswered && option.explainZh && displayMode !== 'ja'" class="takken-option-explain">{{ option.explainZh }}</em>
+                  </span>
+                  <span v-if="hasAnswered && option.id === currentQuestion.correctOptionId" class="takken-option-flag correct">{{ t('正确答案', '正解') }}</span>
+                  <span v-else-if="hasAnswered && option.id === selectedOptionId" class="takken-option-flag wrong">{{ t('你的选择', 'あなたの解答') }}</span>
+                </button>
+              </div>
+
+              <template v-if="!hasAnswered">
+                <TakkenReviewFront v-if="reviewCard && displayMode !== 'ja'" :card="reviewCard" :table="reviewTable" />
+                <div class="takken-flip">
+                  <button type="button" class="tk-primary" :disabled="!pickedOptionId" @click="flipCard">
+                    {{ t('翻到背面', '解答を確認する') }}
+                  </button>
+                  <span v-if="!pickedOptionId" class="tk-note">{{ t('先选一个答案，再翻面核对', '選択肢を選んでから解答を確認してください') }}</span>
+                </div>
+              </template>
+
+              <div v-else class="takken-feedback" :class="isCorrect ? 'correct' : 'wrong'" aria-live="polite">
+                <div class="takken-feedback-title" :class="isCorrect ? 'correct' : 'wrong'">
+                  <el-icon><CircleCheck v-if="isCorrect" /><CircleClose v-else /></el-icon>
+                  {{ isCorrect ? t('答对了', '正解') : t('答错了', '不正解') }}
+                </div>
+                <div class="takken-feedback-summary">
+                  <span>{{ t('你的答案', 'あなたの解答') }}：<strong>{{ selectedLetter }}</strong></span>
+                  <span v-if="!isCorrect">{{ t('正确答案', '正解') }}：<strong>{{ correctLetter }}</strong></span>
+                  <span v-if="isCorrect && mistakeNotes[currentQuestion.id]?.wrongChoice">
+                    {{ t('上次误选', '前回誤答') }}：{{ optionName(mistakeNotes[currentQuestion.id]?.wrongChoice ?? 0) }}
+                  </span>
+                </div>
+
+                <TakkenKnowledgeCapsule
+                  :question="currentQuestion"
+                  :emphasize="!isCorrect"
+                  :note="mistakeNotes[currentQuestion.id]"
+                  :next-review="nextReviewLabel"
+                  :transfer-questions="transferQuestions"
+                  @reason="saveReason"
+                  @jump-question="selectFromPicker"
+                />
+
+                <details class="takken-original" :open="displayMode === 'ja' || !reviewCard">
+                  <summary>{{ t('原解析和口诀', '詳細解説') }}</summary>
+                  <TakkenExplainList :parts="explainParts" :reset-key="currentQuestion.id" />
+                  <div v-if="displayMode !== 'ja'" class="takken-takeaway"><el-icon><Star /></el-icon><span>{{ currentQuestion.takeaway }}</span></div>
+                </details>
+                <button type="button" class="text-link takken-retry" @click="retryCurrentQuestion">{{ t('再练一次', 'もう一度解く') }}</button>
+              </div>
             </div>
-          </div>
           </Transition>
         </div>
       </div>
@@ -436,7 +464,7 @@ function heroCtaAction() {
 
     <div v-if="orderedQuestions.length > 0" class="takken-bottom-nav">
       <div class="container takken-bottom-nav-inner">
-        <el-button size="large" :disabled="currentIndex === 0" @click="goPrev">上一题</el-button>
+        <el-button size="large" :disabled="currentIndex === 0" @click="goPrev">{{ t('上一题', '前の問題') }}</el-button>
         <el-button :type="hasAnswered ? 'primary' : 'default'" size="large" :disabled="isLastQuestion" @click="goNext">{{ nextButtonLabel }}</el-button>
       </div>
     </div>

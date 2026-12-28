@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PublicLayout from '@/layouts/PublicLayout.vue'
+import { useSettingsStore } from '@/stores/settings'
 import { loadTakkenData } from '@/utils/takkenData'
 
 // The takken bank lives in MySQL behind an API. Load it before entering any takken route so the views
@@ -10,7 +11,10 @@ async function ensureTakkenData() {
   try {
     await loadTakkenData()
   } catch {
-    ElMessage.error('题库加载失败，请检查网络后刷新重试')
+    ElMessage.error(useSettingsStore().text({
+      'zh-CN': '题库加载失败，请检查网络后刷新重试',
+      'ja-JP': '問題データを読み込めませんでした。通信環境を確認してページを再読み込みしてください',
+    }))
   }
 }
 
@@ -48,7 +52,9 @@ const router = createRouter({
         { path: 'tools/standard-remuneration', redirect: '/tools/pay' },
         { path: 'tools/pension', redirect: '/tools' },
         { path: 'tools/stay-days', name: 'stay-days', component: () => import('@/views/StayDaysView.vue'), meta: { title: { zh: '在日天数与出入境记录', ja: '在日日数・出入国記録' } } },
-        { path: 'tools/takken', name: 'takken', beforeEnter: [forwardQuizLinks, ensureTakkenData], component: () => import('@/views/TakkenTrainView.vue'), meta: { title: { zh: '宅建考试刷题', ja: '宅建過去問演習' } } },
+        { path: 'tools/takken', name: 'takken', beforeEnter: [forwardQuizLinks, ensureTakkenData], component: () => import('@/views/TakkenTrainView.vue'), meta: { title: { zh: '宅建每日学习', ja: '宅建毎日トレーニング' } } },
+        { path: 'tools/takken-map', name: 'takken-map', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenMapView.vue'), meta: { title: { zh: '宅建考点地图', ja: '宅建論点マップ' } } },
+        { path: 'tools/takken-mock', name: 'takken-mock', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenMockView.vue'), meta: { title: { zh: '宅建45题模拟考（5问免除）', ja: '宅建45問模擬試験（5問免除）' } } },
         { path: 'tools/takken-quiz', name: 'takken-quiz', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenQuizView.vue'), meta: { title: { zh: '宅建整题练习', ja: '宅建過去問演習' } } },
         { path: 'tools/takken-notes', name: 'takken-notes', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenTopicsView.vue'), meta: { title: { zh: '宅建考点速查', ja: '宅建要点整理' } } },
         { path: 'tools/takken-analysis', name: 'takken-analysis', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenAnalysisView.vue'), meta: { title: { zh: '宅建薄弱分析', ja: '宅建弱点分析' } } },
@@ -62,13 +68,6 @@ const router = createRouter({
       ],
     },
   ],
-})
-
-router.afterEach((to) => {
-  const locale = localStorage.getItem('sunrise-diagnosis-locale')
-  const title = to.meta.title as { zh: string; ja: string } | undefined
-  const localizedTitle = locale === 'ja-JP' ? title?.ja : title?.zh
-  document.title = localizedTitle || '工具箱'
 })
 
 export default router

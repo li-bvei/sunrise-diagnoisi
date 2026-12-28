@@ -7,7 +7,12 @@ import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
 import TakkenTagFilter from '@/components/takken/TakkenTagFilter.vue'
 import type { TakkenTopic } from '@/types/takken'
 import { TAKKEN_TOPICS } from '@/utils/takkenData'
-import { classifyTakkenTag, takkenTagLabel, type TakkenCategory } from '@/utils/takkenCategories'
+import { takkenTagKey, takkenTagNames } from '@/data/takkenLabels'
+import { classifyTakkenTag, type TakkenCategory } from '@/utils/takkenCategories'
+import { resolveCoreTopic } from '@/utils/takkenKnowledge'
+import { topicText, useTakkenDisplay } from '@/utils/takkenI18n'
+
+const { t, topicName, heading, content, source } = useTakkenDisplay()
 
 const topics = TAKKEN_TOPICS
 const allTags = topics.map((topic) => topic.tag)
@@ -19,18 +24,15 @@ const searchKeyword = ref('')
 
 const route = useRoute()
 const router = useRouter()
-// "考前冲刺" is its own bookmarkable place (?sprint=1), not just a filter you have to
-// re-discover each time — most topics already contain a "trap" callout, so filtering on that
-// wouldn't narrow anything down; this flag marks the small set of condensed, multi-item cram
-// summaries (number traps, wording traps, repeated-mistake lists, linked-topic networks) that
-// are actually meant for fast pre-exam scanning.
 const sprintOnly = ref(route.query.sprint === '1')
 watch(sprintOnly, (value) => {
   void router.replace({ query: { ...route.query, sprint: value ? '1' : undefined } })
 })
 
 function matchesKeyword(topic: TakkenTopic, keyword: string): boolean {
-  const haystack = [topic.title.zh, topic.title.ja, topic.tag, takkenTagLabel(topic.tag), topic.source]
+  const title = topicText(topic.title)
+  const tag = takkenTagNames(topic.tag)
+  const haystack = [title.zh, title.ja, topic.tag, tag?.zh, tag?.ja, topic.source]
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
@@ -41,7 +43,7 @@ const filteredTopics = computed(() => {
   const keyword = searchKeyword.value.trim().toLowerCase()
   return topics.filter((topic) => {
     if (sprintOnly.value && !topic.examSprint) return false
-    if (selectedTag.value && topic.tag !== selectedTag.value) return false
+    if (selectedTag.value && takkenTagKey(topic.tag) !== takkenTagKey(selectedTag.value)) return false
     if (!selectedTag.value && selectedCategory.value && classifyTakkenTag(topic.tag) !== selectedCategory.value) return false
     if (keyword && !matchesKeyword(topic, keyword)) return false
     return true
@@ -52,6 +54,10 @@ const currentIndex = ref(0)
 watch([selectedCategory, selectedTag, searchKeyword, sprintOnly], () => { currentIndex.value = 0 })
 
 const currentTopic = computed<TakkenTopic | undefined>(() => filteredTopics.value[currentIndex.value])
+const currentTopicBadge = computed(() => {
+  if (!currentTopic.value) return ''
+  return topicName(resolveCoreTopic(currentTopic.value.tag, currentTopic.value.title.zh))
+})
 const progressLabel = computed(() => (filteredTopics.value.length === 0 ? '' : `${currentIndex.value + 1} / ${filteredTopics.value.length}`))
 
 function goPrev() {
@@ -82,14 +88,14 @@ function backToTop() {
     <section class="page-hero compact takken-hero">
       <div class="container takken-hero-inner">
         <div class="takken-hero-text">
-          <span class="eyebrow">宅建考试刷题</span>
-          <h1>宅建考点速查</h1>
+          <span class="eyebrow">{{ t('宅建考试刷题', '宅建 要点ノート') }}</span>
+          <h1>{{ t('宅建考点速查', '宅建 要点整理') }}</h1>
         </div>
         <div class="takken-hero-actions">
           <el-button :type="sprintOnly ? 'primary' : 'default'" size="large" @click="sprintOnly = !sprintOnly">
-            🔥 考前冲刺专项（{{ sprintTopicCount }}）
+            🔥 {{ t(`考前冲刺专项（${sprintTopicCount}）`, `直前総まとめ（${sprintTopicCount}）`) }}
           </el-button>
-          <span class="takken-hero-status">数字陷阱・文字陷阱・反复出错清单・关联考点网络</span>
+          <span class="takken-hero-status">{{ t('数字陷阱・文字陷阱・反复出错清单・关联考点网络', '数字ひっかけ・表現の罠・頻出ミス総整理') }}</span>
         </div>
       </div>
     </section>
@@ -103,7 +109,7 @@ function backToTop() {
           class="takken-search"
           size="large"
           clearable
-          placeholder="搜索考点标题、关键词，比如「借地借家法」"
+          :placeholder="t('搜索考点标题、关键词，比如「借地借家法」', '論点・キーワードを検索（例：借地借家法）')"
           :prefix-icon="Search"
         />
 
@@ -116,30 +122,32 @@ function backToTop() {
         />
 
         <details v-if="filteredTopics.length > 0" class="takken-toc">
-          <summary>考点目录（点击跳转，共 {{ filteredTopics.length }} 条）</summary>
+          <summary>{{ t(`考点目录（点击跳转，共 ${filteredTopics.length} 条）`, `目次（タップで移動・全 ${filteredTopics.length} 件）`) }}</summary>
           <ol>
             <li v-for="(topic, index) in filteredTopics" :key="topic.id">
-              <a href="javascript:void(0)" :class="{ active: index === currentIndex }" @click="jumpTo(topic.id)">{{ topic.title.zh }}</a>
+              <a href="javascript:void(0)" :class="{ active: index === currentIndex }" @click="jumpTo(topic.id)">
+                {{ content(topic.title) }}
+              </a>
             </li>
           </ol>
         </details>
 
         <div v-if="!currentTopic" class="takken-empty">
           <el-icon :size="34"><WarningFilled /></el-icon>
-          <h3>没有找到匹配的考点</h3>
-          <p>换个关键词，或者切换到其他分类、选择"全部类型"。</p>
+          <h3>{{ t('没有找到匹配的考点', '該当する要点が見つかりません') }}</h3>
+          <p>{{ t('换个关键词，或者切换到其他分类、选择"全部类型"。', '別のキーワードを試すか「全科目」に切り替えてください。') }}</p>
         </div>
 
         <template v-else>
           <div class="filter-bar takken-mode-bar"><span /><span>{{ progressLabel }}</span></div>
 
           <article :id="currentTopic.id" class="takken-topic">
-            <span class="takken-tag">{{ currentTopic.tag }}</span>
+            <span class="takken-tag">{{ currentTopicBadge }}</span>
             <h2><TakkenBilingualText :content="currentTopic.title" /></h2>
-            <p class="takken-topic-source">来源题目：{{ currentTopic.source }}</p>
+            <p class="takken-topic-source">{{ t('来源题目', '出典') }}：{{ source(currentTopic.source) }}</p>
 
             <div v-for="(section, sectionIndex) in currentTopic.sections" :key="sectionIndex" class="takken-topic-section">
-              <h3>{{ section.heading }}</h3>
+              <h3>{{ heading(section.heading) }}</h3>
               <template v-for="(block, blockIndex) in section.blocks" :key="blockIndex">
                 <p v-if="block.type === 'text'" class="takken-topic-text"><TakkenBilingualText :content="block.content" /></p>
 
@@ -158,7 +166,7 @@ function backToTop() {
                   </div>
                   <div v-for="(row, rowIndex) in block.rows" :key="rowIndex" class="takken-table-row">
                     <div v-for="(cell, cellIndex) in row" :key="cellIndex" class="takken-table-cell">
-                      <span class="takken-table-cell-label">{{ block.headers[cellIndex]?.zh }}</span>
+                      <span class="takken-table-cell-label">{{ block.headers[cellIndex] ? content(block.headers[cellIndex]) : '' }}</span>
                       <TakkenBilingualText :content="cell" />
                     </div>
                   </div>
@@ -175,12 +183,12 @@ function backToTop() {
 
     <div v-if="filteredTopics.length > 0" class="takken-bottom-nav">
       <div class="container takken-bottom-nav-inner">
-        <el-button size="large" :disabled="currentIndex === 0" @click="goPrev">上一条</el-button>
-        <el-button type="primary" size="large" :disabled="currentIndex >= filteredTopics.length - 1" @click="goNext">下一条</el-button>
+        <el-button size="large" :disabled="currentIndex === 0" @click="goPrev">{{ t('上一条', '前へ') }}</el-button>
+        <el-button type="primary" size="large" :disabled="currentIndex >= filteredTopics.length - 1" @click="goNext">{{ t('下一条', '次へ') }}</el-button>
       </div>
     </div>
 
-    <button v-if="showBackToTop" type="button" class="takken-back-to-top" aria-label="回到顶部" @click="backToTop">
+    <button v-if="showBackToTop" type="button" class="takken-back-to-top" :aria-label="t('回到顶部', 'トップへ戻る')" @click="backToTop">
       <el-icon :size="18"><ArrowUp /></el-icon>
     </button>
   </div>

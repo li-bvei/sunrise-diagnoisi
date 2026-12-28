@@ -10,8 +10,7 @@ const settings = useSettingsStore()
 
 watchEffect(() => {
   const title = route.meta.title as { zh: string; ja: string } | undefined
-  const localizedTitle = settings.locale === 'ja-JP' ? title?.ja : title?.zh
-  document.title = localizedTitle || '工具箱'
+  document.title = settings.locale === 'ja-JP' ? (title?.ja ?? 'ツールボックス') : (title?.zh ?? '工具箱')
 })
 </script>
 

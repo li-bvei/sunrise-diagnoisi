@@ -3,7 +3,9 @@ import { computed, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import type { TakkenAttemptMap, TakkenQuestion } from '@/types/takken'
 import { filterTakkenQuestions, parseQuestionMeta, takkenQuestionStatus, type TakkenQuestionStatusFilter } from '@/utils/takkenQuestionModel'
-import { classifyTakkenTag, takkenTagLabel, TAKKEN_CATEGORY_ORDER, type TakkenCategory } from '@/utils/takkenCategories'
+import { classifyTakkenTag, TAKKEN_CATEGORY_ORDER, type TakkenCategory } from '@/utils/takkenCategories'
+import { resolveCoreTopic } from '@/utils/takkenKnowledge'
+import { useTakkenDisplay } from '@/utils/takkenI18n'
 
 const props = defineProps<{
   modelValue: boolean
@@ -15,6 +17,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   select: [questionId: string]
 }>()
+
+const { t, categoryLabel, topicName } = useTakkenDisplay()
 
 const keyword = ref('')
 const statusFilter = ref<TakkenQuestionStatusFilter>('all')
@@ -62,32 +66,32 @@ function pick(id: string) {
 </script>
 
 <template>
-  <el-drawer class="takken-picker-drawer" :model-value="modelValue" title="选择题目" size="min(480px, 100%)" @update:model-value="emit('update:modelValue', $event)">
+  <el-drawer class="takken-picker-drawer" :model-value="modelValue" :title="t('选择题目', '問題を選択')" size="min(480px, 100%)" @update:model-value="emit('update:modelValue', $event)">
     <div class="takken-picker">
-      <el-input v-model="keyword" placeholder="搜索题干、标签或题号" clearable :prefix-icon="Search" />
+      <el-input v-model="keyword" :placeholder="t('搜索题干、标签或题号', '問題文・論点・年度で検索')" clearable :prefix-icon="Search" />
 
       <div class="takken-picker-row">
-        <el-select v-model="categoryFilter" placeholder="大科目">
-          <el-option label="全部科目" value="all" />
-          <el-option v-for="category in categoryOptions" :key="category" :label="category" :value="category" />
+        <el-select v-model="categoryFilter" :placeholder="t('大科目', '科目')">
+          <el-option :label="t('全部科目', '全科目')" value="all" />
+          <el-option v-for="category in categoryOptions" :key="category" :label="categoryLabel(category)" :value="category" />
         </el-select>
-        <el-select v-model="eraFilter" placeholder="年份">
-          <el-option label="全部年份" value="all" />
+        <el-select v-model="eraFilter" :placeholder="t('年份', '年度')">
+          <el-option :label="t('全部年份', '全年度')" value="all" />
           <el-option v-for="era in eraOptions" :key="era" :label="era" :value="era" />
         </el-select>
       </div>
 
       <div class="filter-pills takken-pills-wrap takken-picker-status">
-        <button type="button" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">全部</button>
-        <button type="button" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">新题</button>
-        <button type="button" :class="{ active: statusFilter === 'unpracticed' }" @click="statusFilter = 'unpracticed'">未练习</button>
-        <button type="button" :class="{ active: statusFilter === 'needsReview' }" @click="statusFilter = 'needsReview'">仍需复习</button>
-        <button type="button" :class="{ active: statusFilter === 'mastered' }" @click="statusFilter = 'mastered'">已掌握</button>
-        <button type="button" :class="{ active: statusFilter === 'favorite' }" @click="statusFilter = 'favorite'">已收藏</button>
-        <button type="button" :class="{ active: statusFilter === 'dueToday' }" @click="statusFilter = 'dueToday'">今日到期</button>
+        <button type="button" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">{{ t('全部', 'すべて') }}</button>
+        <button type="button" :class="{ active: statusFilter === 'new' }" @click="statusFilter = 'new'">{{ t('新题', '新着') }}</button>
+        <button type="button" :class="{ active: statusFilter === 'unpracticed' }" @click="statusFilter = 'unpracticed'">{{ t('未练习', '未演習') }}</button>
+        <button type="button" :class="{ active: statusFilter === 'needsReview' }" @click="statusFilter = 'needsReview'">{{ t('仍需复习', '要復習') }}</button>
+        <button type="button" :class="{ active: statusFilter === 'mastered' }" @click="statusFilter = 'mastered'">{{ t('已掌握', '定着済') }}</button>
+        <button type="button" :class="{ active: statusFilter === 'favorite' }" @click="statusFilter = 'favorite'">{{ t('已收藏', 'お気に入り') }}</button>
+        <button type="button" :class="{ active: statusFilter === 'dueToday' }" @click="statusFilter = 'dueToday'">{{ t('今日到期', '本日期限') }}</button>
       </div>
 
-      <p class="takken-picker-count">共 {{ filteredQuestions.length }} 题</p>
+      <p class="takken-picker-count">{{ t(`共 ${filteredQuestions.length} 题`, `全 ${filteredQuestions.length} 問`) }}</p>
 
       <div class="takken-picker-list">
         <button v-for="question in filteredQuestions" :key="question.id" type="button" class="takken-picker-item" @click="pick(question.id)">
@@ -96,20 +100,20 @@ function pick(id: string) {
             <span class="takken-picker-result" :class="attempts[question.id]?.lastResult">{{ resultIcon(question.id) }}</span>
           </div>
           <div class="takken-picker-item-meta">
-            <span>{{ classifyTakkenTag(question.tag) }}</span>
-            <span>{{ takkenTagLabel(question.tag) }}</span>
+            <span>{{ categoryLabel(classifyTakkenTag(question.tag)) }}</span>
+            <span>{{ topicName(resolveCoreTopic(question.tag, question.title, question.stem)) }}</span>
           </div>
           <div class="takken-picker-item-foot">
             <span class="takken-picker-badge" :class="statusOf(question.id)">
-              {{ statusOf(question.id) === 'mastered' ? '已掌握' : statusOf(question.id) === 'needsReview' ? '仍需复习' : '未练习' }}
+              {{ statusOf(question.id) === 'mastered' ? t('已掌握', '定着済') : statusOf(question.id) === 'needsReview' ? t('仍需复习', '要復習') : t('未练习', '未演習') }}
             </span>
-            <span v-if="question.isNew && !attempts[question.id]" class="takken-picker-badge new">新题</span>
-            <span v-if="question.timesReported >= 2" class="takken-picker-badge priority">🔥 重点 ×{{ question.timesReported }}</span>
-            <span v-if="favorites.has(question.id)" class="takken-picker-badge favorite">已收藏</span>
-            <span class="takken-picker-attempts">已答 {{ attempts[question.id]?.attempts ?? 0 }} 次</span>
+            <span v-if="question.isNew && !attempts[question.id]" class="takken-picker-badge new">{{ t('新题', '新着') }}</span>
+            <span v-if="question.timesReported >= 2" class="takken-picker-badge priority">🔥 {{ t('重点', '要注意') }} ×{{ question.timesReported }}</span>
+            <span v-if="favorites.has(question.id)" class="takken-picker-badge favorite">{{ t('已收藏', 'お気に入り') }}</span>
+            <span class="takken-picker-attempts">{{ t(`已答 ${attempts[question.id]?.attempts ?? 0} 次`, `演習 ${attempts[question.id]?.attempts ?? 0} 回`) }}</span>
           </div>
         </button>
-        <p v-if="filteredQuestions.length === 0" class="takken-picker-empty">没有符合条件的题目，换个筛选条件试试。</p>
+        <p v-if="filteredQuestions.length === 0" class="takken-picker-empty">{{ t('没有符合条件的题目，换个筛选条件试试。', '条件に一致する問題がありません。') }}</p>
       </div>
     </div>
   </el-drawer>

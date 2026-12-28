@@ -41,9 +41,9 @@ export const tools: DiagnosisTool[] = [
     duration: { 'zh-CN': '随时记录', 'ja-JP': '随時記録' }, results: { 'zh-CN': '年度汇总、期间统计、CSV 备份', 'ja-JP': '年別集計、期間集計、CSVバックアップ' }, status: 'available', route: '/tools/stay-days',
   },
   {
-    id: 'takken', category: 'exam', icon: 'Reading', name: { 'zh-CN': '宅建考试刷题', 'ja-JP': '宅建過去問演習' },
-    description: { 'zh-CN': '练习宅建历年真题，查看答题记录与解析。', 'ja-JP': '宅建過去問を演習し、解答履歴と解説を確認します。' },
-    duration: { 'zh-CN': '不限时长', 'ja-JP': '時間制限なし' }, results: { 'zh-CN': '逐题解析、记忆口诀、作答统计', 'ja-JP': '設問別解説、記憶のコツ、解答統計' }, status: 'available', route: '/tools/takken',
+    id: 'takken', category: 'exam', icon: 'Reading', name: { 'zh-CN': '宅建每日学习', 'ja-JP': '宅建毎日トレーニング' },
+    description: { 'zh-CN': '每日错题强化、知识点精讲、举一反三变式与 45 题真题模拟考（已剔除 5 问免除）。', 'ja-JP': '毎日の弱点強化・要点解説・類題演習と45問模擬試験（5問免除対応）。' },
+    duration: { 'zh-CN': '每日 10 分钟起', 'ja-JP': '毎日10分から' }, results: { 'zh-CN': '间隔复习、25核心考点地图、举一反三、45题模考', 'ja-JP': '間隔反復、25論点マップ、類題演習、45問模試' }, status: 'available', route: '/tools/takken',
   },
 ]
 

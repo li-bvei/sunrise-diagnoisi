@@ -1,7 +1,14 @@
-import type { TakkenAttemptMap } from '@/types/takken'
+import type { TakkenAttemptMap, TakkenQuestion } from '@/types/takken'
 import type { TakkenCard } from '@/utils/takkenCards'
 import { isDueToday, needsReview } from '@/utils/takkenStorage'
-import { TAKKEN_CATEGORY_WEIGHTS, TAKKEN_EXAM_TOTAL_QUESTIONS } from '@/utils/takkenCategories'
+import {
+  TAKKEN_CATEGORY_ORDER,
+  TAKKEN_CATEGORY_WEIGHTS,
+  TAKKEN_EXAM_TOTAL_QUESTIONS,
+  classifyTakkenTag,
+} from '@/utils/takkenCategories'
+import { resolveCoreTopic } from '@/utils/takkenKnowledge'
+import { parseQuestionMeta } from '@/utils/takkenQuestionModel'
 
 /** Share of a session reserved for cards that are due for review; the rest introduces new ones. */
 const REVIEW_SHARE = 0.6
@@ -155,4 +162,183 @@ export function takkenDailyProgress(records: TakkenAttemptMap, now: Date = new D
     cursor.setDate(cursor.getDate() - 1)
   }
   return { answeredToday, streakDays }
+}
+
+/** Unified daily progress across both judgement cards AND whole-question practice. */
+export function takkenUnifiedDailyProgress(
+  cardRecords: TakkenAttemptMap,
+  questionRecords: TakkenAttemptMap,
+  now: Date = new Date(),
+): TakkenDailyProgress {
+  const today = dayKey(now)
+  const days = new Set<string>()
+  let answeredToday = 0
+  for (const map of [cardRecords, questionRecords]) {
+    for (const record of Object.values(map)) {
+      for (const entry of record.history) {
+        const key = dayKey(new Date(entry.at))
+        days.add(key)
+        if (key === today) answeredToday += 1
+      }
+    }
+  }
+  const cursor = new Date(now)
+  if (!days.has(today)) cursor.setDate(cursor.getDate() - 1)
+  let streakDays = 0
+  while (days.has(dayKey(cursor))) {
+    streakDays += 1
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return { answeredToday, streakDays }
+}
+
+/** Builds a focused drill session for one canonical Core Topic (e.g., from 考点地图 or weak-spot CTA). */
+export function buildCoreTopicSession(
+  coreTopicId: string,
+  allCards: TakkenCard[],
+  cardRecords: TakkenAttemptMap,
+  questionRecords: TakkenAttemptMap,
+  size: number,
+  now: Date = new Date(),
+  random: () => number = Math.random,
+): TakkenSessionPlan {
+  const scoped = allCards.filter(
+    (card) => resolveCoreTopic(`${card.category}・${card.topic}`, card.title, card.stem).id === coreTopicId,
+  )
+  return buildTakkenSession(scoped, cardRecords, questionRecords, Math.min(size, scoped.length), now, random)
+}
+
+/**
+ * Builds an intensive mistake-reinforcement session: pulls all cards due today or currently needing
+ * review, PLUS fresh transfer cards from the same Core Topics so you practice 举一反三 instead of
+ * only memorizing old wordings.
+ */
+export function buildReinforcementSession(
+  allCards: TakkenCard[],
+  cardRecords: TakkenAttemptMap,
+  questionRecords: TakkenAttemptMap,
+  size: number,
+  now: Date = new Date(),
+  random: () => number = Math.random,
+): TakkenSessionPlan {
+  const weakCards = allCards.filter(
+    (card) =>
+      needsReview(cardRecords[card.id]) ||
+      isDueToday(cardRecords[card.id], now) ||
+      needsReview(questionRecords[card.questionId]),
+  )
+  const weakTopicIds = new Set(
+    weakCards.map((card) => resolveCoreTopic(`${card.category}・${card.topic}`, card.title, card.stem).id),
+  )
+  const transferPool = allCards.filter(
+    (card) =>
+      !cardRecords[card.id] &&
+      weakTopicIds.has(resolveCoreTopic(`${card.category}・${card.topic}`, card.title, card.stem).id),
+  )
+  const combined = [...new Map([...weakCards, ...transferPool].map((c) => [c.id, c])).values()]
+  if (!combined.length) return buildTakkenSession(allCards, cardRecords, questionRecords, size, now, random)
+  return buildTakkenSession(combined, cardRecords, questionRecords, Math.min(size, combined.length), now, random)
+}
+
+export interface OfficialExamYear {
+  era: string
+  count: number
+  complete: boolean
+  passingScore: number
+}
+
+// Official RETIO 登録講習修了者（5問免除・45問中）合格基準点（一般基準 - 5点）。
+const KNOWN_PASSING_SCORES: Record<string, number> = {
+  '令和8年': 28,
+  '令和7年': 28,
+  '令和6年': 32,
+  '令和5年': 31,
+  '令和4年': 31,
+  '令和3年12月': 29,
+  '令和3年10月': 29,
+  '令和2年12月': 31,
+  '令和2年10月': 33,
+}
+
+/** Lists exam years present in the bank with at least 20 questions, putting complete 45-question exams first. */
+export function listOfficialExamYears(questions: TakkenQuestion[]): OfficialExamYear[] {
+  const counts = new Map<string, number>()
+  for (const q of questions) {
+    const { era, number } = parseQuestionMeta(q.title)
+    if (number !== null && era) counts.set(era, (counts.get(era) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count >= 20)
+    .map(([era, count]) => ({
+      era,
+      count,
+      complete: count >= TAKKEN_EXAM_TOTAL_QUESTIONS,
+      passingScore: KNOWN_PASSING_SCORES[era] ?? 30,
+    }))
+    .sort((a, b) => {
+      if (a.complete !== b.complete) return a.complete ? -1 : 1
+      return b.era.localeCompare(a.era, 'ja')
+    })
+}
+
+/**
+ * Builds a 50-question mock exam paper:
+ * - `era`: exact official exam questions sorted 問1..問50
+ * - `'weighted'`: smart 50-question paper matching official subject weights (14/8/3/20/5),
+ *   prioritizing unseen and weak questions so every mock exam maximizes learning signal.
+ */
+export function buildMockExamPaper(
+  questions: TakkenQuestion[],
+  mode: { type: 'era'; era: string } | { type: 'weighted'; focusWeak?: boolean },
+  questionRecords: TakkenAttemptMap = {},
+  random: () => number = Math.random,
+): TakkenQuestion[] {
+  if (mode.type === 'era') {
+    return questions
+      .filter((q) => parseQuestionMeta(q.title).era === mode.era)
+      .sort((a, b) => (parseQuestionMeta(a.title).number ?? 999) - (parseQuestionMeta(b.title).number ?? 999))
+  }
+
+  const picked: TakkenQuestion[] = []
+  const used = new Set<string>()
+
+  for (const category of TAKKEN_CATEGORY_ORDER) {
+    const quota = TAKKEN_CATEGORY_WEIGHTS[category]
+    const pool = questions
+      .filter((q) => classifyTakkenTag(q.tag) === category && !used.has(q.id))
+      .map((q) => {
+        const rec = questionRecords[q.id]
+        let priority = random()
+        if (mode.focusWeak) {
+          if (needsReview(rec)) priority += 4
+          else if (q.timesReported >= 2) priority += 2.5
+          else if (!rec) priority += 1.5
+        } else {
+          if (!rec) priority += 3
+          else if (needsReview(rec)) priority += 2
+        }
+        return { q, priority }
+      })
+      .sort((a, b) => b.priority - a.priority)
+
+    for (const { q } of pool.slice(0, quota)) {
+      used.add(q.id)
+      picked.push(q)
+    }
+  }
+
+  // Top up to 50 if any subject had fewer questions than its quota
+  if (picked.length < TAKKEN_EXAM_TOTAL_QUESTIONS) {
+    const rest = questions
+      .filter((q) => !used.has(q.id))
+      .map((q) => ({ q, key: random() }))
+      .sort((a, b) => b.key - a.key)
+    for (const { q } of rest) {
+      if (picked.length >= TAKKEN_EXAM_TOTAL_QUESTIONS) break
+      used.add(q.id)
+      picked.push(q)
+    }
+  }
+
+  return picked
 }

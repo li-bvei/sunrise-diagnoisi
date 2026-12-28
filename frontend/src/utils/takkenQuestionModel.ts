@@ -152,11 +152,24 @@ export function splitTakkenExplain(explain: string): TakkenExplainPart[] {
     .split(/(?<=[。；！？])(?=[①②③④])/)
     .map((part) => part.trim())
     .filter(Boolean)
-    .map((part) => {
-      const marker = part.indexOf('日：')
-      if (marker < 0) return { zh: part, ja: '' }
-      return { zh: part.slice(0, marker).trim(), ja: part.slice(marker + 2).trim() }
-    })
+    .map(pairLanguages)
+}
+
+/**
+ * Usually one "中文…日：日本語…" pair. A few items list sub-points as "…日：…、②中文；日：②日本語…", so the
+ * Chinese of the next sub-point sits right behind the Japanese of the previous one, starting at its number.
+ */
+function pairLanguages(part: string): TakkenExplainPart {
+  const [first = '', ...chunks] = part.split('日：')
+  const zh = [first]
+  const ja: string[] = []
+  chunks.forEach((chunk, index) => {
+    const isLast = index === chunks.length - 1
+    const next = isLast ? -1 : Math.max(...[...'①②③④'].map((digit) => chunk.lastIndexOf(digit)))
+    ja.push(next > 0 ? chunk.slice(0, next) : chunk)
+    if (next > 0) zh.push(chunk.slice(next))
+  })
+  return { zh: zh.map((text) => text.trim()).join(''), ja: ja.map((text) => text.trim()).join('') }
 }
 
 export function parseQuestionMeta(title: string): TakkenQuestionMeta {
