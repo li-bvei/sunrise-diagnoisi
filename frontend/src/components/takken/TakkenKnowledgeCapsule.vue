@@ -74,6 +74,11 @@ function appendPresetReason(preset: { zh: string; ja: string }) {
     </div>
 
     <p class="tk-capsule-summary"><TakkenBilingualText :content="topicSummary(coreTopic)" /></p>
+    <div class="tk-capsule-hub-link">
+      <RouterLink :to="{ path: '/tools/takken-notes', query: { coreTopic: coreTopic.id } }" class="text-link">
+        {{ t('查阅本考点完整知识梳理与对比表', 'この論点の総まとめ・比較表を開く') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
+      </RouterLink>
+    </div>
 
     <!-- In pure Japanese mode, keep Chinese-authored review-card notes cleanly tucked away unless toggled -->
     <div v-if="displayMode === 'ja' && card" class="tk-ja-supplement-toggle">

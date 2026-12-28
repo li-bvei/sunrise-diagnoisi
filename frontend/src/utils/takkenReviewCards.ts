@@ -26,3 +26,11 @@ export function takkenReviewCard(questionId: string): TakkenReviewCard | undefin
 export function takkenReviewTable(card: TakkenReviewCard | undefined): TakkenReviewTable | undefined {
   return card?.table ? file.tables[card.table] : undefined
 }
+
+export function allTakkenReviewCards(): Record<string, TakkenReviewCard> {
+  return file.cards
+}
+
+export function allTakkenReviewTables(): Record<string, TakkenReviewTable> {
+  return file.tables
+}

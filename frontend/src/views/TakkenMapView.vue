@@ -60,6 +60,10 @@ function drillCards(stat: CoreTopicMasteryStat) {
 function drillQuiz(stat: CoreTopicMasteryStat) {
   void router.push({ path: '/tools/takken-quiz', query: { coreTopic: stat.topic.id } })
 }
+
+function openSummary(stat: CoreTopicMasteryStat) {
+  void router.push({ path: '/tools/takken-notes', query: { coreTopic: stat.topic.id } })
+}
 </script>
 
 <template>
@@ -133,7 +137,10 @@ function drillQuiz(stat: CoreTopicMasteryStat) {
                   {{ t('判断卡专项', '肢別特訓') }}
                 </button>
                 <button type="button" class="tk-ghost tk-sm" :disabled="stat.questionCount === 0" @click="drillQuiz(stat)">
-                  {{ t('整题精练', '4肢演習') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
+                  {{ t('整题精练', '4肢演習') }}
+                </button>
+                <button type="button" class="tk-ghost tk-sm" @click="openSummary(stat)">
+                  {{ t('看梳理', 'まとめ') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
                 </button>
               </div>
             </article>

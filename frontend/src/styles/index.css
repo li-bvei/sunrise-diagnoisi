@@ -1437,7 +1437,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .tk-mock-report { margin-bottom: 18px; }
 .tk-report-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 10px 0 6px; }
 .tk-report-score strong { font-size: 42px; line-height: 1; color: var(--color-primary); font-variant-numeric: tabular-nums; }
-.tk-pass-badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.tk-pass-badge { padding: 4px 12px; border-radius: 999px; background: var(--color-page); font-size: 12px; font-weight: 700; }
 .tk-pass-badge.pass { background: var(--color-success-surface); color: #1c6f31; }
 .tk-pass-badge.fail { background: var(--color-danger-surface); color: #b30012; }
 .tk-report-list { display: grid; gap: 16px; }
@@ -1477,6 +1477,96 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .tk-bilingual .tk-ja-main { display: block; color: var(--color-text); font-weight: 600; }
 .tk-bilingual .tk-ja-main + .tk-zh { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 0.92em; font-weight: 400; }
 .tk-ja-supplement-toggle { margin: 8px 0 4px; }
+.tk-capsule-hub-link { margin: -4px 0 10px; font-size: 12px; }
+
+/* Knowledge Summary & Full-Text Lookup Hub (/tools/takken-notes) */
+.tk-hub-shell { max-width: 1080px; }
+.tk-hub-search-card { margin-bottom: 18px; padding: 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-card); }
+.tk-hub-search-card .takken-search { margin-bottom: 10px; }
+.tk-hot-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tk-hot-label { font-size: 12px; color: var(--color-text-secondary); font-weight: 600; }
+.tk-hot-chip { padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-page); color: var(--color-text-secondary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color .15s, color .15s; }
+.tk-hot-chip:hover { border-color: var(--color-primary); color: var(--color-primary); }
+
+.tk-hub-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.tk-hub-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-card); color: var(--color-text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color .18s, background-color .18s, color .18s; }
+.tk-hub-tabs button.active { border-color: var(--color-primary); background: var(--color-primary-light); color: var(--color-primary-dark); }
+
+.tk-hub-layout { display: grid; grid-template-columns: 280px 1fr; gap: 18px; align-items: start; }
+.tk-hub-sidebar { position: sticky; top: 76px; max-height: calc(100vh - 104px); overflow-y: auto; padding: 14px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-card); }
+.tk-tree-group { margin-bottom: 14px; }
+.tk-tree-group:last-child { margin-bottom: 0; }
+.tk-tree-group h3 { margin: 0 0 6px; padding: 0 6px; font-size: 11px; color: var(--color-text-secondary); letter-spacing: .04em; text-transform: uppercase; }
+.tk-tree-item { width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; margin-bottom: 4px; border: 1px solid transparent; border-radius: 10px; background: transparent; text-align: left; font: inherit; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.tk-tree-item:hover { background: var(--color-page); }
+.tk-tree-item.active { border-color: var(--color-primary); background: var(--color-primary-light); }
+.tk-tree-name { font-size: 13px; font-weight: 700; color: var(--color-text); line-height: 1.4; }
+.tk-tree-item.active .tk-tree-name { color: var(--color-primary-dark); }
+.tk-tree-meta { font-size: 11px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+.tk-hub-main { display: grid; gap: 16px; min-width: 0; }
+.tk-dossier-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tk-dossier-head h2 { margin: 0 0 8px; font-size: 20px; }
+.tk-dossier-summary { margin: 0 0 14px; font-size: 14px; line-height: 1.75; color: var(--color-text-secondary); }
+.tk-dossier-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.tk-dossier-section h3 { margin: 0 0 12px; font-size: 16px; }
+.tk-dossier-subblock { margin-top: 12px; }
+.tk-dossier-subblock h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; color: var(--color-primary-dark); }
+.tk-source-inline { color: var(--color-text-secondary); font-size: 12px; }
+
+.tk-table-cards { display: grid; gap: 14px; }
+.tk-table-card { padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-page); }
+.tk-table-origin { display: block; font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+.tk-table-origin-link { display: block; margin-top: 2px; padding: 0; border: 0; background: transparent; color: var(--color-primary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+.tk-table-origin-link:hover { text-decoration: underline; }
+
+.tk-note-accordion { display: grid; gap: 10px; }
+.tk-note-panel { border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-page); overflow: hidden; }
+.tk-note-trigger { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.tk-note-trigger strong { display: block; font-size: 14px; color: var(--color-text); }
+.tk-note-trigger span { font-size: 12px; color: var(--color-text-secondary); }
+.tk-note-content { padding: 0 14px 14px; border-top: 1px solid var(--color-border); background: var(--color-card); }
+.tk-note-content h4 { margin: 12px 0 6px; font-size: 14px; color: var(--color-primary-dark); }
+
+.tk-dossier-q-list { display: grid; gap: 8px; }
+.tk-dossier-q-row { width: 100%; display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-page); text-align: left; font: inherit; cursor: pointer; transition: border-color .15s; }
+.tk-dossier-q-row:hover { border-color: var(--color-primary); }
+.tk-dossier-q-title { font-size: 13px; font-weight: 700; color: var(--color-primary-dark); white-space: nowrap; }
+.tk-dossier-q-stem { font-size: 12px; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tk-search-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--color-text-secondary); }
+.tk-search-groups { display: grid; gap: 16px; }
+.tk-search-section h2 { margin: 0 0 12px; font-size: 16px; }
+.tk-search-topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.tk-search-topic-item { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-page); text-align: left; font: inherit; cursor: pointer; }
+.tk-search-topic-item:hover { border-color: var(--color-primary); }
+.tk-search-topic-top { display: flex; flex-direction: column; gap: 2px; }
+.tk-search-topic-top strong { font-size: 14px; color: var(--color-text); }
+.tk-search-topic-top span { font-size: 11px; color: var(--color-text-secondary); }
+.tk-search-topic-item p { margin: 0; font-size: 12px; color: var(--color-text-secondary); line-height: 1.6; flex: 1; }
+.tk-search-topic-foot { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--color-primary); font-weight: 600; }
+
+.tk-search-note-list { display: grid; gap: 8px; }
+.tk-search-note-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-page); text-align: left; font: inherit; cursor: pointer; }
+.tk-search-note-row:hover { border-color: var(--color-primary); }
+.tk-search-note-main { min-width: 0; flex: 1; }
+.tk-search-note-main strong { display: block; font-size: 14px; color: var(--color-text); }
+.tk-search-note-meta { display: block; font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+.tk-search-snippet { margin: 6px 0 0; font-size: 12px; color: var(--color-text-secondary); line-height: 1.6; }
+
+.tk-search-q-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.tk-search-q-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-page); text-align: left; font: inherit; cursor: pointer; }
+.tk-search-q-item:hover { border-color: var(--color-primary); }
+.tk-search-q-item strong { display: block; font-size: 13px; color: var(--color-text); }
+.tk-search-q-item span { font-size: 11px; color: var(--color-text-secondary); }
+.tk-sprint-list { display: grid; gap: 16px; }
+
+@media (max-width: 860px) {
+  .tk-hub-layout { grid-template-columns: 1fr; }
+  .tk-hub-sidebar { position: static; max-height: 300px; }
+  .tk-dossier-q-row { grid-template-columns: 1fr auto; }
+  .tk-dossier-q-stem { grid-column: 1 / -1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tk-page *, .takken-page * { animation: none !important; transition: none !important; }

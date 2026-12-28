@@ -283,7 +283,7 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
           </RouterLink>
           <RouterLink to="/tools/takken-mock" class="tk-bridge-card">
             <strong>{{ t('45 题全真模拟考', '45問模擬試験') }}</strong>
-            <span>{{ t('近 5 年官方完整套卷（5问免除），交卷自动入错题库', '直近5年本試験（5問免除）・採点後自動で復習連携') }}</span>
+            <span>{{ t('令和元年～令和8年共 10 套官方完整套卷（5问免除），交卷自动入错题库', '令和元年〜令和8年の全10回本試験（5問免除）・採点後自動で復習連携') }}</span>
           </RouterLink>
         </div>
 

@@ -8,7 +8,7 @@ import TakkenQuestionPicker from '@/components/takken/TakkenQuestionPicker.vue'
 import TakkenReviewFront from '@/components/takken/TakkenReviewFront.vue'
 import TakkenExplainList from '@/components/takken/TakkenExplainList.vue'
 import TakkenKnowledgeCapsule from '@/components/takken/TakkenKnowledgeCapsule.vue'
-import { TAKKEN_QUESTIONS, splitTakkenExplain } from '@/utils/takkenQuestionModel'
+import { TAKKEN_QUESTIONS, acceptedOptionIds, isAcceptedAnswer, splitTakkenExplain } from '@/utils/takkenQuestionModel'
 import { takkenReviewCard, takkenReviewTable } from '@/utils/takkenReviewCards'
 import { findTransferQuestions, resolveCoreTopic } from '@/utils/takkenKnowledge'
 import { useTakkenDisplay } from '@/utils/takkenI18n'
@@ -159,7 +159,7 @@ const hasAnswered = computed(() => selectedOptionId.value !== undefined)
 const isCorrect = computed(() => {
   const question = currentQuestion.value
   if (!question || selectedOptionId.value === undefined) return false
-  return selectedOptionId.value === question.correctOptionId
+  return isAcceptedAnswer(question, selectedOptionId.value)
 })
 function letterForOptionId(optionId: string | undefined): string | null {
   if (!optionId) return null
@@ -167,7 +167,10 @@ function letterForOptionId(optionId: string | undefined): string | null {
   return index >= 0 ? OPTION_MARKS.charAt(index) : null
 }
 const selectedLetter = computed(() => letterForOptionId(selectedOptionId.value))
-const correctLetter = computed(() => letterForOptionId(currentQuestion.value?.correctOptionId))
+const acceptedIds = computed(() => (currentQuestion.value ? acceptedOptionIds(currentQuestion.value) : []))
+const correctLetter = computed(() =>
+  displayOptions.value.filter((option) => acceptedIds.value.includes(option.id)).map((option) => letterForOptionId(option.id)).join(t(' 或 ', ' 又は ')),
+)
 
 const previousAttemptSummary = computed(() => {
   const question = currentQuestion.value
@@ -197,7 +200,7 @@ function flipCard() {
   const question = currentQuestion.value
   const optionId = pickedOptionId.value
   if (!question || !optionId || hasAnswered.value) return
-  const correct = optionId === question.correctOptionId
+  const correct = isAcceptedAnswer(question, optionId)
   if (!correct) {
     mistakeNotes[question.id] = { ...mistakeNotes[question.id], wrongChoice: optionNumber(optionId) }
     saveTakkenMistakeNotes(mistakeNotes)
@@ -239,7 +242,7 @@ function optionState(optionId: string): string {
   const question = currentQuestion.value
   if (!question) return ''
   if (!hasAnswered.value) return optionId === pickedOptionId.value ? 'picked' : ''
-  if (optionId === question.correctOptionId) return 'correct'
+  if (acceptedIds.value.includes(optionId)) return 'correct'
   if (optionId === selectedOptionId.value) return 'wrong'
   return 'dim'
 }
@@ -411,7 +414,7 @@ function heroCtaAction() {
                     {{ option.text }}
                     <em v-if="hasAnswered && option.explainZh && displayMode !== 'ja'" class="takken-option-explain">{{ option.explainZh }}</em>
                   </span>
-                  <span v-if="hasAnswered && option.id === currentQuestion.correctOptionId" class="takken-option-flag correct">{{ t('正确答案', '正解') }}</span>
+                  <span v-if="hasAnswered && acceptedIds.includes(option.id)" class="takken-option-flag correct">{{ t('正确答案', '正解') }}</span>
                   <span v-else-if="hasAnswered && option.id === selectedOptionId" class="takken-option-flag wrong">{{ t('你的选择', 'あなたの解答') }}</span>
                 </button>
               </div>

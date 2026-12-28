@@ -13,6 +13,7 @@ import {
   classifyTakkenTag,
   type TakkenCategory,
 } from '@/utils/takkenCategories'
+import { acceptedOptionIds } from '@/utils/takkenQuestionModel'
 import { isDueToday, isMastered, needsReview } from '@/utils/takkenStorage'
 
 export interface TakkenCoreTopic {
@@ -620,13 +621,13 @@ export function buildAiReviewPrompt(
     const core = resolveCoreTopic(q.tag, q.title, q.stem)
     const note = mistakeNotes[q.id]
     const card = getReviewCard(q.id)
-    const correctIndex = q.options.findIndex((o) => o.id === q.correctOptionId) + 1
+    const accepted = acceptedOptionIds(q).map((id) => q.options.findIndex((o) => o.id === id) + 1)
     lines.push(`### ${idx + 1}. ${q.title}（${inJapanese ? core.nameJa : `${TAKKEN_CATEGORY_NAMES[core.category].zh} / ${core.name}`}）`)
     lines.push(`- ${inJapanese ? '問題文' : '题干'}：${q.stem}`)
     q.options.forEach((opt, i) => {
       lines.push(`  ${i + 1}. ${opt.text}`)
     })
-    lines.push(inJapanese ? `- 正解：肢${correctIndex}` : `- 官方正解：选项${correctIndex}`)
+    lines.push(inJapanese ? `- 正解：${accepted.map((n) => `肢${n}`).join(' 又は ')}` : `- 官方正解：${accepted.map((n) => `选项${n}`).join(' 或 ')}`)
     if (note?.wrongChoice) lines.push(inJapanese ? `- 自分の誤答：肢${note.wrongChoice}` : `- 我的误选：选项${note.wrongChoice}`)
     if (note?.reason) lines.push(`- ${inJapanese ? '間違えた原因のメモ' : '我的错因笔记'}：${note.reason}`)
     if (card?.answer && !inJapanese) lines.push(`- 核心规则：${card.answer}`)

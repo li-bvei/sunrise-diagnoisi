@@ -127,6 +127,26 @@ export function setTakkenQuestionBank(raw: unknown): void {
   TAKKEN_QUESTION_ISSUES = normalized.issues
 }
 
+/**
+ * Questions for which RETIO accepted a second answer in its published key (0-based option index). Kept here
+ * rather than in the bank so it also applies to rows the database already holds, which are never overwritten.
+ */
+const OFFICIAL_SECOND_ANSWERS: Record<string, number> = {
+  'r02-10-42': 3, // 1又は4
+  'r03s-44': 2, // 2又は3
+  'r08-27': 2, // 2又は3
+}
+
+/** Every option id the official key accepts, in option order. Nearly always just `correctOptionId`. */
+export function acceptedOptionIds(question: TakkenQuestion): string[] {
+  const second = question.options[OFFICIAL_SECOND_ANSWERS[question.id] ?? -1]?.id
+  return question.options.map((option) => option.id).filter((id) => id === question.correctOptionId || id === second)
+}
+
+export function isAcceptedAnswer(question: TakkenQuestion, optionId: string | null | undefined): boolean {
+  return !!optionId && acceptedOptionIds(question).includes(optionId)
+}
+
 export interface TakkenQuestionMeta {
   era: string
   number: number | null
@@ -178,6 +198,14 @@ export function parseQuestionMeta(title: string): TakkenQuestionMeta {
   const era = match[1]?.trim() ?? title
   const number = match[2] ? Number.parseInt(match[2], 10) : null
   return { era, number: Number.isFinite(number) ? number : null }
+}
+
+/** Sort key for an era label such as 「令和3年12月」 or 「平成30年」: larger is newer, 0 when it isn't one. */
+export function eraSortOrder(era: string): number {
+  const match = era.match(/^(令和|平成)(元|\d+)年(?:(\d+)月)?/)
+  if (!match) return 0
+  const year = (match[1] === '令和' ? 2018 : 1988) + (match[2] === '元' ? 1 : Number(match[2]))
+  return year * 100 + (match[3] ? Number(match[3]) : 10)
 }
 
 export type TakkenQuestionStatusFilter = 'all' | 'new' | 'unpracticed' | 'needsReview' | 'mastered' | 'favorite' | 'dueToday'

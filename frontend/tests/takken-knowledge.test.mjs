@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import { build } from 'esbuild'
+import { chineseOnly } from './helpers/languageScan.mjs'
 
 const bundled = await build({
   stdin: {
     contents: `
       export * from './src/utils/takkenKnowledge.ts'
+      export * from './src/utils/takkenSummary.ts'
       export * from './src/utils/takkenSession.ts'
       export * from './src/utils/takkenCards.ts'
       export * from './src/utils/takkenQuestionModel.ts'
@@ -78,4 +80,69 @@ test('buildAiReviewPrompt outputs structured markdown with question and user rea
   assert.ok(prompt.includes(q.title))
   assert.ok(prompt.includes('漏看但书'))
   assert.ok(prompt.includes('举一反三'))
+})
+
+test('buildCoreTopicDossiers and searchTakkenKnowledge index all 25 topics, tables, notes, and questions', () => {
+  const dossiers = runtime.buildCoreTopicDossiers(questions, cards, topics, reviewFile.cards, reviewFile.tables, {}, {})
+  assert.equal(dossiers.length, 25)
+  assert.ok(dossiers.every((d) => d.questions.length > 0))
+  const byCat = runtime.buildTablesByCategory(dossiers)
+  assert.equal(byCat.length, 4)
+  assert.ok(byCat.reduce((sum, g) => sum + g.tables.length, 0) > 50)
+
+  const hits35 = runtime.searchTakkenKnowledge('35条', dossiers, topics, questions, reviewFile.cards)
+  assert.ok(hits35.coreTopics.length >= 1)
+  assert.ok(hits35.tables.length >= 1)
+  assert.ok(hits35.notes.length >= 1)
+  assert.ok(hits35.questions.length >= 1)
+
+  const multiToken = runtime.searchTakkenKnowledge('借地 更新', dossiers, topics, questions, reviewFile.cards)
+  assert.ok(multiToken.coreTopics.length + multiToken.tables.length + multiToken.notes.length + multiToken.questions.length > 0)
+})
+
+test('past papers run from the newest sitting to the oldest, Heisei after Reiwa', () => {
+  const newestFirst = ['令和8年', '令和4年', '令和3年12月', '令和3年10月', '令和2年12月', '令和元年', '平成30年', '平成12年']
+  const keys = newestFirst.map(runtime.eraSortOrder)
+  assert.deepEqual(keys, [...keys].sort((a, b) => b - a))
+  assert.equal(new Set(keys).size, keys.length)
+  for (const dossier of runtime.buildCoreTopicDossiers(questions, cards, topics, reviewFile.cards, reviewFile.tables, {}, {})) {
+    const order = dossier.questions.map(({ question }) => runtime.eraSortOrder(runtime.parseQuestionMeta(question.title).era))
+    assert.deepEqual(order, [...order].sort((a, b) => b - a), dossier.topic.name)
+  }
+})
+
+test('search snippets come in one language each', () => {
+  const dossiers = runtime.buildCoreTopicDossiers(questions, cards, topics, reviewFile.cards, reviewFile.tables, {}, {})
+  for (const word of ['8日', '35条', '抵当権', '時効', '農地', '登记']) {
+    const { notes } = runtime.searchTakkenKnowledge(word, dossiers, topics, questions, reviewFile.cards)
+    assert.ok(notes.length, word)
+    for (const { topic, snippet } of notes) {
+      assert.ok(snippet.zh && snippet.ja, topic.id)
+      assert.equal(chineseOnly(snippet.ja.replaceAll('補塡', '')), '', `${topic.id}: ${snippet.ja}`)
+      assert.doesNotMatch(snippet.ja, /告知后/)
+    }
+  }
+})
+
+test('pass marks are the published ones, and a sitting without one is not given one', () => {
+  const marks = Object.fromEntries(runtime.listOfficialExamYears(questions).map(({ era, passingScore, passingScoreOf50 }) => [era, passingScore ?? `${passingScoreOf50}/50`]))
+  assert.deepEqual(marks, {
+    令和8年: 28, 令和7年: 28, 令和6年: 32, 令和5年: 31, 令和4年: 31, 令和3年12月: '34/50',
+    令和3年10月: 29, 令和2年12月: 31, 令和2年10月: 33, 令和元年: 30,
+  })
+})
+
+test('questions with two official answers accept both, every other question only one', () => {
+  const accepted = Object.fromEntries(questions
+    .map((q) => [q.id, q.options.flatMap((o, i) => (runtime.isAcceptedAnswer(q, o.id) ? [i + 1] : []))])
+    .filter(([, positions]) => positions.length !== 1))
+  assert.deepEqual(accepted, { 'r02-10-42': [1, 4], 'r03s-44': [2, 3], 'r08-27': [2, 3] })
+  assert.equal(runtime.isAcceptedAnswer(questions[0], undefined), false)
+  const prompt = runtime.buildAiReviewPrompt(questions.filter((q) => q.id === 'r08-27'), {}, () => undefined, false)
+  assert.match(prompt, /官方正解：选项2 或 选项3/)
+})
+
+test('no page-footer text is left at the end of an option', () => {
+  const cut = questions.filter(({ options }) => options.some(({ text }) => text.includes('。')) && options.some(({ text }) => !/[。）]$/.test(text.trim())))
+  assert.deepEqual(cut.map(({ id }) => id), [])
 })

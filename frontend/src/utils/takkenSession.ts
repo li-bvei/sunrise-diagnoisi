@@ -8,7 +8,7 @@ import {
   classifyTakkenTag,
 } from '@/utils/takkenCategories'
 import { resolveCoreTopic } from '@/utils/takkenKnowledge'
-import { parseQuestionMeta } from '@/utils/takkenQuestionModel'
+import { eraSortOrder, parseQuestionMeta } from '@/utils/takkenQuestionModel'
 
 /** Share of a session reserved for cards that are due for review; the rest introduces new ones. */
 const REVIEW_SHARE = 0.6
@@ -244,21 +244,26 @@ export interface OfficialExamYear {
   era: string
   count: number
   complete: boolean
-  passingScore: number
+  /** Official pass mark out of 45 for 登録講習修了者; null when RETIO published none for that sitting. */
+  passingScore: number | null
+  /** The 50-question pass mark, given only when it is the only one published. */
+  passingScoreOf50?: number
 }
 
-// Official RETIO 登録講習修了者（5問免除・45問中）合格基準点（一般基準 - 5点）。
+// Official RETIO 登録講習修了者（5問免除・45問中）合格基準点。
 const KNOWN_PASSING_SCORES: Record<string, number> = {
   '令和8年': 28,
   '令和7年': 28,
   '令和6年': 32,
   '令和5年': 31,
   '令和4年': 31,
-  '令和3年12月': 29,
   '令和3年10月': 29,
   '令和2年12月': 31,
   '令和2年10月': 33,
+  '令和元年': 30,
 }
+// 令和3年12月 was published with a 50-question pass mark only.
+const PASSING_SCORES_OF_50: Record<string, number> = { '令和3年12月': 34 }
 
 /** Lists exam years present in the bank with at least 20 questions, putting complete 45-question exams first. */
 export function listOfficialExamYears(questions: TakkenQuestion[]): OfficialExamYear[] {
@@ -273,11 +278,12 @@ export function listOfficialExamYears(questions: TakkenQuestion[]): OfficialExam
       era,
       count,
       complete: count >= TAKKEN_EXAM_TOTAL_QUESTIONS,
-      passingScore: KNOWN_PASSING_SCORES[era] ?? 30,
+      passingScore: era in PASSING_SCORES_OF_50 ? null : KNOWN_PASSING_SCORES[era] ?? 30,
+      passingScoreOf50: PASSING_SCORES_OF_50[era],
     }))
     .sort((a, b) => {
       if (a.complete !== b.complete) return a.complete ? -1 : 1
-      return b.era.localeCompare(a.era, 'ja')
+      return eraSortOrder(b.era) - eraSortOrder(a.era)
     })
 }
 

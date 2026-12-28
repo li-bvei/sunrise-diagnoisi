@@ -18,7 +18,7 @@ const MODES = computed<{ value: TakkenDisplayMode; label: string }[]>(() => [
       <RouterLink to="/tools/takken-map" class="takken-subnav-link">{{ t('考点地图', '論点マップ') }}</RouterLink>
       <RouterLink to="/tools/takken-mock" class="takken-subnav-link">{{ t('45题模拟考', '45問模試') }}</RouterLink>
       <RouterLink to="/tools/takken-quiz" class="takken-subnav-link">{{ t('整题库', '過去問演習') }}</RouterLink>
-      <RouterLink to="/tools/takken-notes" class="takken-subnav-link">{{ t('考点速查', '要点整理') }}</RouterLink>
+      <RouterLink to="/tools/takken-notes" class="takken-subnav-link">{{ t('知识梳理', '論点まとめ') }}</RouterLink>
       <RouterLink to="/tools/takken-analysis" class="takken-subnav-link">{{ t('薄弱分析', '弱点分析') }}</RouterLink>
     </nav>
 

@@ -6,9 +6,9 @@ import { CircleCheck, CircleClose, Flag, Timer } from '@element-plus/icons-vue'
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
 import TakkenExplainList from '@/components/takken/TakkenExplainList.vue'
 import TakkenKnowledgeCapsule from '@/components/takken/TakkenKnowledgeCapsule.vue'
-import { TAKKEN_QUESTIONS, splitTakkenExplain } from '@/utils/takkenQuestionModel'
+import { TAKKEN_QUESTIONS, acceptedOptionIds, isAcceptedAnswer, splitTakkenExplain } from '@/utils/takkenQuestionModel'
 import { TAKKEN_CATEGORY_ORDER, classifyTakkenTag } from '@/utils/takkenCategories'
-import { buildMockExamPaper, listOfficialExamYears } from '@/utils/takkenSession'
+import { buildMockExamPaper, listOfficialExamYears, type OfficialExamYear } from '@/utils/takkenSession'
 import { buildAiReviewPrompt, resolveCoreTopic } from '@/utils/takkenKnowledge'
 import { takkenReviewCard } from '@/utils/takkenReviewCards'
 import { mockExamNames, useTakkenDisplay } from '@/utils/takkenI18n'
@@ -36,7 +36,8 @@ const mistakeNotes = reactive<TakkenMistakeNotes>(loadTakkenMistakeNotes())
 type Stage = 'setup' | 'exam' | 'report'
 const stage = ref<Stage>('setup')
 const examLabel = ref('')
-const examPassingScore = ref(30)
+/** null: no 45-question pass mark was published for that sitting, so the result isn't judged. */
+const examPassingScore = ref<number | null>(30)
 const timed = ref(true)
 const paper = ref<TakkenQuestion[]>([])
 const currentIndex = ref(0)
@@ -83,7 +84,7 @@ function startTimer() {
 }
 
 function startExam(
-  mode: { type: 'era'; era: string; passingScore: number } | { type: 'weighted'; focusWeak: boolean },
+  mode: { type: 'era'; era: string; passingScore: number | null } | { type: 'weighted'; focusWeak: boolean },
 ) {
   const list = buildMockExamPaper(
     questions,
@@ -144,7 +145,7 @@ function submitExam() {
     if (!byCategory[cat]) byCategory[cat] = { correct: 0, total: 0 }
     byCategory[cat].total += 1
     const picked = answers[q.id]
-    const ok = picked === q.correctOptionId
+    const ok = isAcceptedAnswer(q, picked)
     if (ok) {
       score += 1
       byCategory[cat].correct += 1
@@ -189,6 +190,32 @@ function submitExam() {
   stage.value = 'report'
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+
+function yearSummary({ count, passingScore, passingScoreOf50 }: OfficialExamYear): string {
+  return passingScore === null
+    ? t(`${count} 题 · 当年只公布了 50 题的合格线 ${passingScoreOf50} / 50`, `${count} 問・公表された合格基準は50問中 ${passingScoreOf50} 問のみ`)
+    : t(`${count} 题 · 当年免除者合格线 ${passingScore} / 45`, `${count} 問・合格基準 ${passingScore} / 45`)
+}
+
+/** Judged by the pass mark of the sitting it was taken from; the smart papers use 30. */
+function historyPassed(record: TakkenMockExamRecord): boolean {
+  const year = officialYears.value.find(({ era }) => record.label.startsWith(`${era} `))
+  const pass = year ? year.passingScore : 30
+  return pass !== null && record.score >= pass
+}
+
+const passBadge = computed(() => {
+  const pass = examPassingScore.value
+  if (!lastRecord.value) return null
+  if (pass === null) return { state: '', text: t('当年没有公布 45 题的合格线，不作判定', '45問の合格基準は未公表のため判定なし') }
+  const gap = pass - lastRecord.value.score
+  return gap <= 0
+    ? { state: 'pass', text: t(`达到参考合格线（${pass}分）`, `合格基準クリア（${pass}点）`) }
+    : { state: 'fail', text: t(`距参考合格线（${pass}分）差 ${gap} 分`, `合格基準（${pass}点）まであと ${gap} 点`) }
+})
+
+const correctOptionNames = (q: TakkenQuestion) =>
+  acceptedOptionIds(q).map((id) => optionName(q.options.findIndex((o) => o.id === id) + 1)).join(t(' 或 ', ' 又は '))
 
 const reportQuestions = computed(() => {
   if (!lastRecord.value) return []
@@ -259,7 +286,7 @@ function reinforceNow() {
               <div v-for="item in officialYears" :key="item.era" class="tk-mock-year-card">
                 <div>
                   <strong>{{ item.era }}</strong>
-                  <span>{{ t(`${item.count} 题 · 当年免除者合格线 ${item.passingScore} / 45`, `${item.count} 問・合格基準 ${item.passingScore} / 45`) }}</span>
+                  <span>{{ yearSummary(item) }}</span>
                 </div>
                 <button
                   type="button"
@@ -291,7 +318,7 @@ function reinforceNow() {
                   <strong>{{ both(mockExamNames(rec.label)) }}</strong>
                   <span>{{ new Date(rec.takenAt).toLocaleDateString('sv-SE') }} · {{ t('用时', '所要時間') }} {{ formatClock(rec.durationSec) }}</span>
                 </div>
-                <div class="tk-history-score" :class="{ pass: rec.score >= 30 }">
+                <div class="tk-history-score" :class="{ pass: historyPassed(rec) }">
                   <b>{{ rec.score }}</b> / {{ rec.total }}
                 </div>
               </div>
@@ -389,13 +416,7 @@ function reinforceNow() {
             <div class="tk-report-score">
               <strong>{{ lastRecord.score }}</strong>
               <span>/ {{ lastRecord.total }} {{ t('分', '点') }}</span>
-              <span class="tk-pass-badge" :class="lastRecord.score >= examPassingScore ? 'pass' : 'fail'">
-                {{
-                  lastRecord.score >= examPassingScore
-                    ? t(`达到参考合格线（${examPassingScore}分）`, `合格基準クリア（${examPassingScore}点）`)
-                    : t(`距参考合格线（${examPassingScore}分）差 ${examPassingScore - lastRecord.score} 分`, `合格基準（${examPassingScore}点）まであと ${examPassingScore - lastRecord.score} 点`)
-                }}
-              </span>
+              <span v-if="passBadge" class="tk-pass-badge" :class="passBadge.state">{{ passBadge.text }}</span>
             </div>
             <p class="tk-note">
               {{ t(`用时 ${formatClock(lastRecord.durationSec)} · 共错 ${lastRecord.wrongQuestionIds.length} 题（已全部自动写入每日间隔强化队列）`, `所要時間 ${formatClock(lastRecord.durationSec)} ・ 不正解 ${lastRecord.wrongQuestionIds.length} 問（自動で復習キューに追加済み）`) }}
@@ -452,20 +473,20 @@ function reinforceNow() {
                 <span class="takken-title">{{ q.title }}</span>
                 <span
                   class="takken-option-flag"
-                  :class="answers[q.id] === q.correctOptionId ? 'correct' : 'wrong'"
+                  :class="isAcceptedAnswer(q, answers[q.id]) ? 'correct' : 'wrong'"
                 >
-                  <el-icon><CircleCheck v-if="answers[q.id] === q.correctOptionId" /><CircleClose v-else /></el-icon>
-                  {{ answers[q.id] === q.correctOptionId ? t('正确', '正解') : t('错误', '不正解') }}
+                  <el-icon><CircleCheck v-if="isAcceptedAnswer(q, answers[q.id])" /><CircleClose v-else /></el-icon>
+                  {{ isAcceptedAnswer(q, answers[q.id]) ? t('正确', '正解') : t('错误', '不正解') }}
                 </span>
               </div>
               <p class="takken-stem" lang="ja">{{ q.stem }}</p>
               <div class="takken-feedback-summary">
                 <span>{{ t('你的选择', 'あなたの解答') }}：<strong>{{ answers[q.id] ? optionName(q.options.findIndex(o => o.id === answers[q.id]) + 1) : t('未作答', '未解答') }}</strong></span>
-                <span>{{ t('正确答案', '正解') }}：<strong>{{ optionName(q.options.findIndex(o => o.id === q.correctOptionId) + 1) }}</strong></span>
+                <span>{{ t('正确答案', '正解') }}：<strong>{{ correctOptionNames(q) }}</strong></span>
               </div>
               <TakkenKnowledgeCapsule
                 :question="q"
-                :emphasize="answers[q.id] !== q.correctOptionId"
+                :emphasize="!isAcceptedAnswer(q, answers[q.id])"
                 :note="mistakeNotes[q.id]"
                 @reason="saveReason(q.id, $event)"
               />

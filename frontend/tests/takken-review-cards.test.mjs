@@ -25,6 +25,7 @@ test('each card carries the fields its type needs and nothing else', () => {
     assert.equal(card.type === 'table', card.table !== undefined, id)
     if (card.table) assert.ok(tables[card.table], `${id} -> ${card.table}`)
     assert.equal(card.type === 'core', card.recall === undefined, id)
+    if (card.confusions !== undefined) assert.ok(Array.isArray(card.confusions) && card.confusions.every(filled), id)
     for (const note of card.notes ?? []) assert.ok(['更正', '需核对'].includes(note.kind) && filled(note.text), id)
   }
 })
