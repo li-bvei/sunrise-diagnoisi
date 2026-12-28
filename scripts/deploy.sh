@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# 在服务器上更新并重新部署 SUNRISE 专业诊断前台。
+# 【已停用】在服务器上构建并部署。请改用在 Mac 上执行的 scripts/deploy-from-mac.sh。
+# 2026-12-26 在服务器上构建占满内存，整台服务器没有响应，所以默认拒绝执行。
 #
 # 用法（在服务器的仓库目录内执行，例如 /www/wwwroot/sunrise-diagnoisi）：
 #   bash scripts/deploy.sh              # 部署 origin/main
@@ -15,6 +16,13 @@
 # - 容器只监听 127.0.0.1:8090，对外域名与 HTTPS 由宝塔 / 宿主机 Nginx 处理。
 
 set -euo pipefail
+
+if [ "${ALLOW_SERVER_BUILD:-}" != "1" ]; then
+  echo "!! 已停用：在服务器上构建会占满内存，拖垮同机的其他服务。" >&2
+  echo "   请在 Mac 上执行：bash scripts/deploy-from-mac.sh" >&2
+  echo "   确实要在内存足够的机器上构建时，才加 ALLOW_SERVER_BUILD=1。" >&2
+  exit 1
+fi
 
 REF="${1:-${DEPLOY_REF:-main}}"
 CONTAINER="sunrise-diagnosis-web"

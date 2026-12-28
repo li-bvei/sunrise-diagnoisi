@@ -56,7 +56,7 @@ export default defineConfig(({ mode }) => {
 要点：
 
 - 执行 `npm run dev` 时不设变量，`base` 为 `/`；执行 `npm run build` 时不设变量，`base` 为 `/server/`。
-- 变量既可来自 shell / Docker 构建参数，也可来自 `frontend/.env*`；Docker 部署时由根目录 `.env` → `docker-compose.yml` 的 build arg → `frontend/Dockerfile` 传入。三处默认值都是 `/server/`，改其中一处的默认值必须同步其余两处（测试会检查）。
+- 变量既可来自 shell / Docker 构建参数，也可来自 `frontend/.env*`；部署时由服务器根目录 `.env` → `scripts/deploy-from-mac.sh` 的构建参数 → `frontend/Dockerfile` 传入（本机 `docker compose up --build` 则经 `docker-compose.yml` 的 build arg）。三处默认值都是 `/server/`，改其中一处的默认值必须同步其余两处（测试会检查）。
 - 非法值直接让构建失败，因为错误的 `base` 不会报错，只会在浏览器里白屏。
 - 生产构建生成的 JavaScript、CSS 及由 Vite 管理的资源地址会自动带上该前缀。
 
@@ -202,7 +202,7 @@ VITE_BASE_PATH=/ npm run build     # 根路径
 https://www.sunrise-nskt.com/server/
 ```
 
-服务器上部署仍是 `bash scripts/deploy.sh`；要换根路径，先在项目根目录 `.env` 写 `VITE_BASE_PATH=/`，并同步调整宿主机 Nginx 的 location（见 `README.md` 方式一）。
+部署在 Mac 上执行 `bash scripts/deploy-from-mac.sh`，脚本会读取服务器 `.env` 的 `VITE_BASE_PATH`；要换根路径，先在服务器项目根目录 `.env` 写 `VITE_BASE_PATH=/`，并同步调整宿主机 Nginx 的 location（见 `README.md` 方式一）。
 
 ## 6. 未修改的部分
 

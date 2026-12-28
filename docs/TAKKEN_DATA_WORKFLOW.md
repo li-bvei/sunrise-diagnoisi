@@ -149,14 +149,13 @@ git commit -m "简要描述"
 git push origin main
 ```
 
-服务器上更新（完整说明见根目录 `README.md`「在服务器上更新部署」）：
+上线（在 Mac 上执行，完整说明见根目录 `README.md`「更新部署」）：
 
 ```bash
-cd /www/wwwroot/sunrise-diagnoisi   # 服务器上实际的项目目录
-bash scripts/deploy.sh
+bash scripts/deploy-from-mac.sh
 ```
 
-这一步只能由能连上服务器的人执行，AI 会话没有服务器访问权限，不要尝试代替执行——给出命令即可，由人来跑。
+部署会影响线上，AI 会话要先得到业主同意再执行。不要在服务器上构建。
 
 ## 七、复习卡片——`frontend/src/data/takken-review-cards.json`
 

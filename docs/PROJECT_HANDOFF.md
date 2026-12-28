@@ -14,7 +14,7 @@
 - 界面已统一为 **Apple 风格设计系统**；工资和役员报酬的明细是**日本工资单（給与明細）表格**，役员报酬的月額/年額表各有独立的 **PDF 和 CSV 下载**。
 - 代码已通过：`vue-tsc`、**53 项自动化测试**、生产构建（2026-09-27 实测）。没有端到端、真机移动端、打印/PDF 的自动化测试。
 - **构建路径已修复（2026-09-26）**：`VITE_BASE_PATH` 现在真正生效，**不设置时默认 `/server/`**（与线上一致），所以部署命令和服务器配置都不用动；要换根路径只需在服务器 `.env` 写 `VITE_BASE_PATH=/`（第 10.2 节）。
-- 服务器更新流程是：**合并到 `main` → 服务器执行 `bash scripts/deploy.sh` → 浏览器强制刷新**。只推分支不会被部署（第 10、11 节）。
+- 更新流程是：**合并到 `main` 并推送 → 在 Mac 上执行 `bash scripts/deploy-from-mac.sh` → 浏览器强制刷新**（2026-12-26 起，不再在服务器上构建）。只推分支不会被部署（第 10、11 节）。
 - 法律页（隐私/条款/免责）仍是占位；咨询留资流程只有方案、没有实现（第 14 节）。
 
 ## 2. 已经定下的产品决定（不要擅自推翻）
@@ -226,21 +226,23 @@ npm run build
 
 服务器把仓库 clone 在站点目录（示例 `/www/wwwroot/sunrise-diagnoisi`）。宿主机 Nginx（宝塔）把 `/server/` 反向代理到容器 `127.0.0.1:8090`，容器内 Nginx 静态托管 `dist`，容器名 `sunrise-diagnosis-web`，健康检查 `/healthz`，并把 `/api/` 转发给同一 Compose 网络里的题库 API 容器 `sunrise-takken-api`（不对外发布端口，健康检查 `/api/health`）。API 通过挂载宿主机 MySQL 的 unix socket（默认 `/tmp/mysql.sock`，可用 `TAKKEN_DB_SOCKET` 改）连接数据库，所以宝塔里的数据库用户权限选「本地服务器」即可。
 
-**首次部署前**必须在服务器根目录 `.env` 写 `TAKKEN_DB_NAME` / `TAKKEN_DB_USER` / `TAKKEN_DB_PASSWORD`（以及写入用的 `TAKKEN_ADMIN_TOKEN`），并在宝塔里导入种子文件 `server/seed/takken-seed.sql`；详见 README「题库 API 与数据库」。`deploy.sh` 缺少这些配置或找不到 socket 时会在构建前直接报错退出。
+**首次部署前**必须在服务器根目录 `.env` 写 `TAKKEN_DB_NAME` / `TAKKEN_DB_USER` / `TAKKEN_DB_PASSWORD`（以及写入用的 `TAKKEN_ADMIN_TOKEN`），并在宝塔里导入种子文件 `server/seed/takken-seed.sql`；详见 README「题库 API 与数据库」。部署脚本发现缺少这些配置或找不到 socket 时，会在切换容器前报错退出。
 
 ```bash
-cd /www/wwwroot/sunrise-diagnoisi
-bash scripts/deploy.sh              # 默认 origin/main
-bash scripts/deploy.sh <分支|标签|提交>
+bash scripts/deploy-from-mac.sh                    # 在 Mac 上执行，默认 origin/main
+bash scripts/deploy-from-mac.sh <分支|标签|提交号>   # 也用于回退
+bash scripts/deploy-from-mac.sh --dry-run          # 只构建和检查，不上传、不切换
 ```
 
-`scripts/deploy.sh`：`git fetch --prune` → `git reset --hard <ref>` → 检查 `.env` 数据库配置与 MySQL socket → `docker compose up -d --build --remove-orphans` → `docker image prune -f` → 等待两个容器（`takken-api`、`web`）健康检查 `healthy` → `docker compose ps`。健康检查失败会打印容器日志并以非零码退出。`reset --hard` 会覆盖服务器上已跟踪文件的本地改动，**服务器只作部署目标**；根目录 `.env` 被忽略，不受影响。上次实测构建约 56 秒（含 `npm ci`），新增 PDF 依赖会略增。
+镜像在 Mac 上构建，只把成品传到服务器；切换后等待健康检查，不通过会自动换回旧镜像和旧代码。步骤说明见 README「更新部署」。服务器代码会 `reset --hard` 到同一提交，**服务器只作部署目标**；根目录 `.env` 被忽略，不受影响。
+
+**不要在服务器上构建**：服务器内存 1.7GB，还跑着其他正式服务。2026-12-26 用旧脚本 `scripts/deploy.sh` 构建时，整台服务器没有响应，业主重启后恢复。旧脚本保留但默认拒绝执行。
 
 要点：
 
-1. **部署读的是 `origin/main`。** 只推分支、不合并 `main`，服务器会“成功部署”旧版本——这在 2026-09-20 真实发生过（日志里 `当前提交` 还是旧提交号）。看日志里的提交号是否等于预期。
+1. **部署读的是 `origin/main`。** 只推分支、不合并 `main`，服务器会“成功部署”旧版本——这在 2026-09-20 真实发生过（日志里 `当前提交` 还是旧提交号）。看脚本开头「要部署」的提交号是否等于预期。
 2. 静态资源文件名带内容哈希并被 Nginx 长缓存（`immutable`，1 年），`index.html` 是 `no-store`。**部署后在浏览器强制刷新**（Mac：Cmd+Shift+R）或用无痕窗口，否则旧标签页里仍是旧 JS/CSS。
-3. AI 会话**没有服务器的 SSH 权限**，无法直接部署，只能给出命令由业主执行。若要“推送后自动上线”，需要另建 CI（如 GitHub Actions + SSH），目前**没有** `.github/`、没有任何 CI。
+3. 这台 Mac 上的 AI 会话可以用 SSH 登录服务器，但**部署前必须先得到业主同意**。若要“推送后自动上线”，需要另建 CI（如 GitHub Actions + SSH），目前**没有** `.github/`、没有任何 CI。
 
 ### 10.2 `base` 路径（已修复，2026-09-26）
 
@@ -258,7 +260,7 @@ bash scripts/deploy.sh <分支|标签|提交>
 - 用 `vite preview` 真实运行两种构建：深层链接直接打开可渲染、站内导航前缀正确、懒加载分块（含点击“下载 PDF”才加载的 jsPDF/html2canvas）都从对应前缀返回 200。
 - 自动化：`tests/deploy-config.test.mjs` 断言默认值、规范化、非法值报错，以及 vite/Dockerfile/compose 三处默认一致、路由不含硬编码前缀。
 
-**使用方式**：线上不用改任何东西，`bash scripts/deploy.sh` 照旧。要切根路径：服务器项目根目录 `.env` 写 `VITE_BASE_PATH=/`，再部署，并把宿主机 Nginx 的 `location ^~ /server/` 改成 `location /`（参考 README 方式一）。
+**使用方式**：线上不用改任何东西，照常部署。要切根路径：服务器项目根目录 `.env` 写 `VITE_BASE_PATH=/`，再部署，并把宿主机 Nginx 的 `location ^~ /server/` 改成 `location /`（参考 README 方式一）。
 
 ### 10.3 Nginx
 
@@ -267,7 +269,7 @@ bash scripts/deploy.sh <分支|标签|提交>
 ## 11. Git 与协作工作流
 
 - 仓库 `git@github.com:li-bvei/sunrise-diagnoisi.git`，默认分支 `main`。历史脉络：2026-07-27 诊断前台起步 → 高度人才/永住/J-Skip → 租房报告 → 8 月宅建刷题/速查/分析 → 09-09 Apple 风格重设计 + 财务工具合并 + 部署脚本 → 09-20 工资单表格/扶养控除/阴影修复 → 09-23 宅建数据与考前冲刺 → 09-24/26 役员报酬 CSV/PDF 与打印修复。
-- 习惯做法：在特性分支提交并推送，再**快进合并到 `main`** 并推送（`git merge --ff-only`），然后由业主在服务器部署。提交信息为英文摘要 + 中文关键词，末尾带 `Co-Authored-By`。
+- 习惯做法：在特性分支提交并推送，再**快进合并到 `main`** 并推送（`git merge --ff-only`），然后经业主同意后在 Mac 上部署。提交信息为英文摘要 + 中文关键词，末尾带 `Co-Authored-By`。
 - 目前远端有 5 个已全部合并进 `main` 的特性分支（`feat/apple-redesign-financial-tools`、`feat/executive-payslip-csv-download`、`feat/payslip-dependents-ui-fixes`、`feat/payslip-pdf-download-print-fix`、`docs/handoff-snapshot-2026-09-16`），可以安全删除。
 - 工作区里可能有**别的会话/人留下的未提交改动**：默认不要顺手提交或回退；业主明确说“全部推送”时才一并提交（2026-09-26 就是如此处理的）。提交前用 `git status`/`git diff --stat` 看清范围，并检查有无密钥类内容。
 - 与业主确认“上传了吗”这类问题时，**先 `git fetch` 再看 `origin/main` 是否包含目标提交**，不要凭记忆回答。
@@ -315,7 +317,7 @@ bash scripts/deploy.sh <分支|标签|提交>
 - **默认用中文回复**（日文界面文案、代码注释除外）。
 - 业主在意速度，说“尽快 / 速度”时少做发散；但被要求“先回答问题，再处理代码”时，必须先给出文字答案。
 - 业主会在服务器和自己的浏览器里验证。遇到“部署后没变化/问题又出现”，先排查**是否合并了 `main`、服务器提交号、浏览器缓存**，再怀疑代码；用本地生产构建（`vite preview`，注意 `/server/` 前缀）复现，别只看开发服务器。
-- “上传”指：提交 → 推送特性分支 → 合并到 `main` → 推送 `main`，并给出服务器命令。
+- “上传”指：提交 → 推送特性分支 → 合并到 `main` → 推送 `main`，并给出部署命令。
 - 汇报要**区分已验证与推测**；无法复现的问题要如实说明并请业主提供浏览器/截图，不要编造根因。
 - 修改财务/税务相关文案或数字时，保持“概算”口径（作为项目名里的标签），并同步中日双语与测试；面向客户的页面/打印/PDF 不要加回说明段落或免责声明。
 

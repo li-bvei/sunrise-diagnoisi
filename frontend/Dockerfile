@@ -1,4 +1,6 @@
-FROM node:22-alpine AS builder
+# The build output is static files, so run this stage natively even when the image targets another platform
+# (Mac arm64 building for the x86 server); emulated Node is slow.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 
 # Same default as vite.base-path.ts: the live site is served under /server/. Set VITE_BASE_PATH=/ for a root deploy.
 ARG VITE_BASE_PATH=/server/

@@ -86,42 +86,28 @@ docker compose down
 
 Docker 预览地址为 `http://127.0.0.1:8090`。前端 `web` 容器由 Nginx 静态托管（Node 仅在多阶段构建的第一阶段运行）；宅建题库另有 `takken-api` 容器（Node），只能通过 `web` 容器的 `/api/` 访问，需要先配置数据库（见下文「题库 API 与数据库」，`docker compose up` 缺少数据库变量会直接报错）。
 
-## 在服务器上更新部署
+## 更新部署（在 Mac 上执行）
 
-服务器把本仓库直接 clone 到站点目录（示例 `/www/wwwroot/sunrise-diagnoisi`），每次上线就是「拉取最新代码 → 重新构建容器」。
-
-一键脚本（推荐）：
+镜像在 Mac 上构建，只把成品传到服务器，服务器不跑构建。需要先打开 Docker Desktop，并在 `ACCOUNTS.local.md` 的「地址」一行填好 `user@host`（该文件不进仓库；也可以用环境变量 `DEPLOY_HOST`），SSH 用密钥登录。
 
 ```bash
-cd /www/wwwroot/sunrise-diagnoisi
-bash scripts/deploy.sh            # 部署 origin/main
-bash scripts/deploy.sh <分支或标签>  # 部署指定分支 / 标签 / 提交
+bash scripts/deploy-from-mac.sh                    # 部署 origin/main
+bash scripts/deploy-from-mac.sh <分支|标签|提交号>   # 部署指定版本
+bash scripts/deploy-from-mac.sh --dry-run          # 只在 Mac 上构建和检查，不上传、不切换
 ```
 
-`scripts/deploy.sh` 会依次：拉取代码并 `git reset --hard` 到目标版本 → `docker compose up -d --build --remove-orphans` → 清理悬空镜像 → 等待 Docker 健康检查为 `healthy` → 打印 `docker compose ps`。健康检查失败时会输出容器日志并以非零码退出。
+脚本会依次：确认提交已推送 → 读取服务器现状（当前提交、架构、`.env` 的 `VITE_BASE_PATH`）→ 用该提交的干净代码构建 → 在 Mac 上试运行 → 上传镜像 → 服务器代码 `git reset --hard` 到同一提交并切换容器 → 等待健康检查 → 从外部确认线上已是新版。
 
-等价的手动步骤：
+- 只部署已推送的提交，本地没提交的改动不会带上去。
+- `takken-api` 只在 `server/` 或 `docker-compose.yml` 有变化时才一起更新。
+- 健康检查不通过会自动换回原来的镜像和代码，并以非零码退出。
+- 服务器上每个服务只留两个镜像：`latest`（正在用）和 `previous`（上一版）。
 
-```bash
-cd /www/wwwroot/sunrise-diagnoisi
-
-# 1. 拉取最新代码（丢弃服务器上对「已跟踪文件」的本地改动；
-#    根目录 .env 被 .gitignore 忽略，不受影响）
-git fetch --prune origin
-git reset --hard origin/main
-
-# 2. 重新构建并启动容器，清理旧镜像
-docker compose up -d --build --remove-orphans
-docker image prune -f
-
-# 3. 确认状态（Docker 健康检查为 healthy 即成功）
-docker compose ps
-docker compose logs -f --tail=100
-```
+> **不要在服务器上构建。** 服务器内存只有 1.7GB，还跑着其他正式服务，前端构建峰值约 700～800MB。2026-12-26 用旧脚本 `scripts/deploy.sh` 在服务器上构建时，整台服务器的网站和 SSH 都没有响应，重启后才恢复。旧脚本现在默认拒绝执行。
 
 - **服务器只作部署目标**，不要在上面直接改代码；`git reset --hard` 会覆盖已跟踪文件的本地改动。
 - **访问路径由 `VITE_BASE_PATH` 决定，不设置时默认 `/server/`**（与线上 `https://www.sunrise-nskt.com/server/` 一致），所以按现在的方式部署**服务器不需要任何额外配置**。要改成根路径，在项目根目录 `.env`（与 `docker-compose.yml` 同级）写 `VITE_BASE_PATH=/` 后重新部署。根目录 `.env` 被 `.gitignore` 忽略，`reset --hard` 不会动它。详见下文「宝塔 / 宿主机 Nginx 反向代理」。
-- **回滚**：`bash scripts/deploy.sh <旧提交号>`，或手动 `git reset --hard <旧提交>` 后重新 `docker compose up -d --build`。
+- **回滚**：在 Mac 上执行 `bash scripts/deploy-from-mac.sh <旧提交号>`。
 - SSL / HTTPS 与对外域名由宝塔或宿主机 Nginx 处理，容器只监听 `127.0.0.1:8090`。
 
 ## 题库 API 与数据库（宅建）
@@ -132,7 +118,7 @@ docker compose logs -f --tail=100
 
 1. 在宝塔「数据库」里新建数据库和用户，权限选「本地服务器」。
 2. 在服务器项目根目录**新建 `.env`**（不是修改 `.env.example`——它被 git 跟踪，每次部署都会被还原成空模板；`.env` 被忽略，部署不会动它），加上 `TAKKEN_DB_NAME` / `TAKKEN_DB_USER` / `TAKKEN_DB_PASSWORD` / `TAKKEN_ADMIN_TOKEN`（见 `.env.example`）。容器通过 unix socket 连接宿主机 MySQL，默认路径 `/tmp/mysql.sock`，不同的话加 `TAKKEN_DB_SOCKET=<路径>`。
-3. `bash scripts/deploy.sh`——脚本会先检查这些配置和 socket 是否存在，再启动 `takken-api` 和 `web` 两个容器；表会在 API 首次启动时自动创建。
+3. 在 Mac 上执行 `bash scripts/deploy-from-mac.sh`——脚本会在切换前检查这些配置和 socket 是否存在，再启动 `takken-api` 和 `web` 两个容器；表会在 API 首次启动时自动创建。
 4. **导入种子数据**：在宝塔「数据库」里找到这个库，点「导入」，上传仓库里的 [`server/seed/takken-seed.sql`](server/seed/takken-seed.sql)（当前全部错题和考点，会自动建表并写入）。**只补缺的、绝不覆盖**：数据库里已有的 id 完全不动，所以在数据库里改过内容后再导入也不会被冲掉，可以放心重复导入。想用文件内容强制覆盖某些条目，改用 `upsert-takken-*.mjs --import`，或导入「覆盖版」[`server/seed/takken-seed-overwrite.sql`](server/seed/takken-seed-overwrite.sql)（错题内容被覆盖、错误次数保留，仅在 JSON 比数据库新时使用，详见 [`docs/TAKKEN_DATA_WORKFLOW.md`](docs/TAKKEN_DATA_WORKFLOW.md)）。之后新增内容用 `frontend/scripts/upsert-takken-*.mjs`（配置见 [`docs/TAKKEN_DATA_WORKFLOW.md`](docs/TAKKEN_DATA_WORKFLOW.md)）。
 
 种子文件由 `cd frontend && npm run takken:seed` 从 `frontend/src/data/takken-*.json` 生成；想让它反映数据库最新内容，先 `npm run takken:export` 再 `npm run takken:seed`。
@@ -191,7 +177,7 @@ location ^~ /server/ {
 VITE_BASE_PATH=/server/
 ```
 
-然后执行 `bash scripts/deploy.sh`（或 `docker compose up -d --build`）重新构建。`docker-compose.yml` 把 `VITE_BASE_PATH` 作为构建参数传入 `frontend/Dockerfile`，`frontend/vite.config.ts` 通过 `frontend/vite.base-path.ts` 读取它并设置 Vite 的 `base`，前端资源路径和 Vue Router 的基准路径（`import.meta.env.BASE_URL`）都会自动带上该前缀；写成 `/server`、`/app/v2` 这类没有首尾斜杠的值会被规范化，写成完整网址或含 `..`、空格的非法值会**让构建直接失败**（而不是悄悄白屏）。**不设置该变量时默认 `/server/`**（开发模式默认 `/`）。容器自身的 Nginx 配置和健康检查不需要改动。
+然后在 Mac 上执行 `bash scripts/deploy-from-mac.sh` 重新部署。脚本会读取服务器 `.env` 里的 `VITE_BASE_PATH`，作为构建参数传入 `frontend/Dockerfile`，`frontend/vite.config.ts` 通过 `frontend/vite.base-path.ts` 读取它并设置 Vite 的 `base`，前端资源路径和 Vue Router 的基准路径（`import.meta.env.BASE_URL`）都会自动带上该前缀；写成 `/server`、`/app/v2` 这类没有首尾斜杠的值会被规范化，写成完整网址或含 `..`、空格的非法值会**让构建直接失败**（而不是悄悄白屏）。**不设置该变量时默认 `/server/`**（开发模式默认 `/`）。容器自身的 Nginx 配置和健康检查不需要改动。
 
 SSL 证书与 HTTPS 在宝塔或宿主机 Nginx 处理。
 
