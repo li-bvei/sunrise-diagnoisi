@@ -10,6 +10,11 @@ import {
 import { resolveCoreTopic } from '@/utils/takkenKnowledge'
 import { eraSortOrder, parseQuestionMeta } from '@/utils/takkenQuestionModel'
 
+export interface TakkenSessionExternalProfile {
+  topicErrorRate: Map<string, number>
+  missedQuestionCounts: Map<string, number>
+}
+
 /** Share of a session reserved for cards that are due for review; the rest introduces new ones. */
 const REVIEW_SHARE = 0.6
 /** Weak spots get at most this share of the new cards, so one bad session doesn't stop new coverage. */
@@ -54,10 +59,129 @@ function spreadOut(cards: TakkenCard[]): TakkenCard[] {
   return result
 }
 
+interface ScoredUnseen {
+  card: TakkenCard
+  weakSpot: boolean
+  coreTopicId: string
+  score: number
+}
+
+/**
+ * Picks up to `limit` cards proportionally across all 4 official Takken subjects (14/8/3/20)
+ * while diversifying core topics within each subject, preventing the highest-weight subject
+ * (宅建业法) from mathematically monopolizing top-N slots.
+ */
+function pickBalancedAcrossSubjects(
+  entries: ScoredUnseen[],
+  limit: number,
+  take: (card: TakkenCard) => boolean,
+  random: () => number,
+): number {
+  if (limit <= 0 || !entries.length) return 0
+
+  const buckets = new Map<string, ScoredUnseen[]>()
+  for (const entry of entries) {
+    const list = buckets.get(entry.card.category) ?? []
+    list.push(entry)
+    buckets.set(entry.card.category, list)
+  }
+
+  // Within each subject, interleave by coreTopicId with gentle topic-level jitter so high-mistake
+  // topics of similar urgency (e.g. 建筑基准法, 农地法, 国土法, 区画整理) all rotate naturally.
+  const interleaved = new Map<string, ScoredUnseen[]>()
+  for (const [cat, list] of buckets) {
+    const byTopic = new Map<string, ScoredUnseen[]>()
+    for (const item of list) {
+      const arr = byTopic.get(item.coreTopicId) ?? []
+      arr.push(item)
+      byTopic.set(item.coreTopicId, arr)
+    }
+    const topicQueues = [...byTopic.values()]
+      .map((q) => ({ q, rank: (q[0]?.score ?? 0) + random() * 0.85 }))
+      .sort((a, b) => b.rank - a.rank)
+      .map((item) => item.q)
+    const flat: ScoredUnseen[] = []
+    let progressed = true
+    while (progressed) {
+      progressed = false
+      for (const q of topicQueues) {
+        const next = q.shift()
+        if (next) {
+          flat.push(next)
+          progressed = true
+        }
+      }
+    }
+    interleaved.set(cat, flat)
+  }
+
+  const activeCategories = TAKKEN_CATEGORY_ORDER.filter((c) => (interleaved.get(c)?.length ?? 0) > 0)
+  const extraCategories = [...interleaved.keys()].filter((c) => !(TAKKEN_CATEGORY_ORDER as readonly string[]).includes(c))
+  const totalWeight = activeCategories.reduce((sum, c) => sum + TAKKEN_CATEGORY_WEIGHTS[c], 0)
+
+  // Compute integer quotas via largest-remainder method (minimum 1 per active official subject if limit >= active count)
+  const quotas = new Map<string, number>()
+  if (activeCategories.length > 0 && totalWeight > 0) {
+    let assigned = 0
+    const remainders: { cat: string; rem: number }[] = []
+    for (const cat of activeCategories) {
+      const exact = (limit * TAKKEN_CATEGORY_WEIGHTS[cat]) / totalWeight
+      const base = Math.min(interleaved.get(cat)!.length, limit >= activeCategories.length ? Math.max(1, Math.floor(exact)) : Math.floor(exact))
+      quotas.set(cat, base)
+      assigned += base
+      remainders.push({ cat, rem: exact - Math.floor(exact) })
+    }
+    while (assigned > limit) {
+      const largest = [...quotas.entries()].sort((a, b) => b[1] - a[1])[0]
+      if (!largest || largest[1] <= 0) break
+      quotas.set(largest[0], largest[1] - 1)
+      assigned -= 1
+    }
+    remainders.sort((a, b) => b.rem - a.rem)
+    for (const { cat } of remainders) {
+      if (assigned >= limit) break
+      const cur = quotas.get(cat) ?? 0
+      if (cur < interleaved.get(cat)!.length) {
+        quotas.set(cat, cur + 1)
+        assigned += 1
+      }
+    }
+  }
+
+  let added = 0
+  for (const cat of activeCategories) {
+    const quota = quotas.get(cat) ?? 0
+    const list = interleaved.get(cat) ?? []
+    let takenInCat = 0
+    for (const entry of list) {
+      if (added >= limit || takenInCat >= quota) break
+      if (take(entry.card)) {
+        added += 1
+        takenInCat += 1
+      }
+    }
+  }
+
+  // Fill any remaining slots across all categories (including '其他') by score
+  if (added < limit) {
+    const fallbackOrder = [
+      ...activeCategories.flatMap((c) => interleaved.get(c) ?? []),
+      ...extraCategories.flatMap((c) => interleaved.get(c) ?? []),
+    ].sort((a, b) => b.score - a.score)
+    for (const entry of fallbackOrder) {
+      if (added >= limit) break
+      if (take(entry.card)) added += 1
+    }
+  }
+
+  return added
+}
+
 /**
  * Today's training: due reviews first, then new cards ranked by how much evidence there is that the
  * user struggles with them — a high error rate in the same 考点, a wrong answer on the whole question,
- * or a question the user has reported getting wrong more than once — and by exam weight.
+ * or a question the user has reported getting wrong more than once — balanced proportionally across
+ * all 4 official subjects (14/8/3/20) so no subject is ever starved.
  */
 export function buildTakkenSession(
   cards: TakkenCard[],
@@ -66,6 +190,7 @@ export function buildTakkenSession(
   size: number,
   now: Date = new Date(),
   random: () => number = Math.random,
+  externalProfile?: TakkenSessionExternalProfile,
 ): TakkenSessionPlan {
   const topicWeakness = weaknessByTopic(cards, records)
   const picked: TakkenCard[] = []
@@ -91,18 +216,33 @@ export function buildTakkenSession(
       return (left?.nextReviewAt ?? '').localeCompare(right?.nextReviewAt ?? '')
     })
 
-  const unseen = cards
+  const unseen: ScoredUnseen[] = cards
     .filter((card) => !records[card.id])
     .map((card) => {
-      const weight = card.category === '其他' ? 0 : TAKKEN_CATEGORY_WEIGHTS[card.category] / TAKKEN_EXAM_TOTAL_QUESTIONS
+      const core = resolveCoreTopic(`${card.category}・${card.topic}`, card.title, card.stem)
       const errorRate = topicWeakness.get(card.topic) ?? 0
       const missedBefore = needsReview(questionRecords[card.questionId])
       const reported = card.timesReported >= 2
-      const weakSpot = errorRate >= WEAK_TOPIC_ERROR_RATE || missedBefore || reported
-      const evidence = errorRate * 3 + (missedBefore ? 2 : 0) + (reported ? 2 : 0)
-      return { card, weakSpot, score: evidence + weight + random() }
+      const externalTopicErr = externalProfile?.topicErrorRate.get(core.id) ?? 0
+      const externalMissedCount = externalProfile?.missedQuestionCounts.get(card.questionId) ?? 0
+      const weakSpot =
+        errorRate >= WEAK_TOPIC_ERROR_RATE
+        || missedBefore
+        || reported
+        || externalMissedCount > 0
+        || externalTopicErr >= 0.35
+      const evidence =
+        errorRate * 3
+        + (missedBefore ? 2 : 0)
+        + (reported ? 2 : 0)
+        + externalMissedCount * 2.5
+        + externalTopicErr * 2.2
+      return { card, weakSpot, coreTopicId: core.id, score: evidence + random() }
     })
     .sort((a, b) => b.score - a.score)
+
+  const weakUnseen = unseen.filter((u) => u.weakSpot)
+  const freshUnseen = unseen.filter((u) => !u.weakSpot)
 
   let review = 0
   let weak = 0
@@ -113,11 +253,9 @@ export function buildTakkenSession(
     if (take(card)) review += 1
   }
   const weakQuota = Math.ceil((size - review) * WEAK_SHARE)
-  for (const { card, weakSpot } of unseen) {
-    if (weakSpot && weak < weakQuota && take(card)) weak += 1
-  }
-  for (const { card, weakSpot } of unseen) if (!weakSpot && take(card)) fresh += 1
-  for (const { card, weakSpot } of unseen) if (weakSpot && take(card)) weak += 1
+  weak += pickBalancedAcrossSubjects(weakUnseen, weakQuota, take, random)
+  fresh += pickBalancedAcrossSubjects(freshUnseen, size - picked.length, take, random)
+  weak += pickBalancedAcrossSubjects(weakUnseen, size - picked.length, take, random)
   // Not enough new cards left: use the rest of the due pile, then anything not yet in the session.
   for (const card of due) if (take(card)) review += 1
   const rest = cards
@@ -220,24 +358,31 @@ export function buildReinforcementSession(
   size: number,
   now: Date = new Date(),
   random: () => number = Math.random,
+  externalProfile?: TakkenSessionExternalProfile,
 ): TakkenSessionPlan {
   const weakCards = allCards.filter(
     (card) =>
       needsReview(cardRecords[card.id]) ||
       isDueToday(cardRecords[card.id], now) ||
-      needsReview(questionRecords[card.questionId]),
+      needsReview(questionRecords[card.questionId]) ||
+      (externalProfile ? (externalProfile.missedQuestionCounts.get(card.questionId) ?? 0) > 0 && !cardRecords[card.id]?.mastered : false),
   )
   const weakTopicIds = new Set(
     weakCards.map((card) => resolveCoreTopic(`${card.category}・${card.topic}`, card.title, card.stem).id),
   )
+  if (externalProfile) {
+    for (const [topicId, err] of externalProfile.topicErrorRate) {
+      if (err >= 0.4) weakTopicIds.add(topicId)
+    }
+  }
   const transferPool = allCards.filter(
     (card) =>
       !cardRecords[card.id] &&
       weakTopicIds.has(resolveCoreTopic(`${card.category}・${card.topic}`, card.title, card.stem).id),
   )
   const combined = [...new Map([...weakCards, ...transferPool].map((c) => [c.id, c])).values()]
-  if (!combined.length) return buildTakkenSession(allCards, cardRecords, questionRecords, size, now, random)
-  return buildTakkenSession(combined, cardRecords, questionRecords, Math.min(size, combined.length), now, random)
+  if (!combined.length) return buildTakkenSession(allCards, cardRecords, questionRecords, size, now, random, externalProfile)
+  return buildTakkenSession(combined, cardRecords, questionRecords, Math.min(size, combined.length), now, random, externalProfile)
 }
 
 export interface OfficialExamYear {

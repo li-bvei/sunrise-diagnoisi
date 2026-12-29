@@ -8,6 +8,8 @@ import TakkenQuestionPicker from '@/components/takken/TakkenQuestionPicker.vue'
 import TakkenReviewFront from '@/components/takken/TakkenReviewFront.vue'
 import TakkenExplainList from '@/components/takken/TakkenExplainList.vue'
 import TakkenKnowledgeCapsule from '@/components/takken/TakkenKnowledgeCapsule.vue'
+import ExamGameHud from '@/components/exam/ExamGameHud.vue'
+import { useExamGame } from '@/utils/examGame'
 import { TAKKEN_QUESTIONS, acceptedOptionIds, isAcceptedAnswer, splitTakkenExplain } from '@/utils/takkenQuestionModel'
 import { takkenReviewCard, takkenReviewTable } from '@/utils/takkenReviewCards'
 import { findTransferQuestions, resolveCoreTopic } from '@/utils/takkenKnowledge'
@@ -31,6 +33,7 @@ import { takkenTagKey } from '@/data/takkenLabels'
 import { classifyTakkenTag, type TakkenCategory } from '@/utils/takkenCategories'
 
 const { displayMode, t, tagName, topicName, optionName } = useTakkenDisplay()
+const examGame = useExamGame()
 
 const questions = TAKKEN_QUESTIONS
 const questionMap = new Map(questions.map((question) => [question.id, question]))
@@ -206,6 +209,8 @@ function flipCard() {
     saveTakkenMistakeNotes(mistakeNotes)
   }
   sessionAnswers[question.id] = optionId
+  const wasReviewOrTransfer = needsReview(attempts[question.id]) || isDueToday(attempts[question.id])
+  examGame.recordAnswer({ examId: 'takken', correct, wasReviewOrTransfer })
   attempts[question.id] = applyTakkenAnswer(attempts[question.id], correct)
   saveTakkenAttempts(attempts)
   const core = resolveCoreTopic(question.tag, question.title, question.stem)
@@ -316,6 +321,7 @@ function heroCtaAction() {
     <section class="section">
       <div class="container takken-shell">
         <TakkenSubnav />
+        <ExamGameHud exam-id="takken" compact />
 
         <div class="takken-stats">
           <div class="takken-stat"><strong>{{ totalAttempts }}</strong><span>{{ t('累计练习次数', '累計演習回数') }}</span></div>

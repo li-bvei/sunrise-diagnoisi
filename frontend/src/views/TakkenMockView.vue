@@ -6,6 +6,8 @@ import { CircleCheck, CircleClose, Flag, Timer } from '@element-plus/icons-vue'
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
 import TakkenExplainList from '@/components/takken/TakkenExplainList.vue'
 import TakkenKnowledgeCapsule from '@/components/takken/TakkenKnowledgeCapsule.vue'
+import ExamGameHud from '@/components/exam/ExamGameHud.vue'
+import { useExamGame } from '@/utils/examGame'
 import { TAKKEN_QUESTIONS, acceptedOptionIds, isAcceptedAnswer, splitTakkenExplain } from '@/utils/takkenQuestionModel'
 import { TAKKEN_CATEGORY_ORDER, classifyTakkenTag } from '@/utils/takkenCategories'
 import { buildMockExamPaper, listOfficialExamYears, type OfficialExamYear } from '@/utils/takkenSession'
@@ -26,6 +28,7 @@ import type { TakkenMistakeNotes, TakkenMockExamRecord, TakkenQuestion } from '@
 
 const router = useRouter()
 const { displayMode, isJaUi, t, both, categoryLabel, topicName, optionName } = useTakkenDisplay()
+const examGame = useExamGame()
 
 const questions = TAKKEN_QUESTIONS
 const officialYears = computed(() => listOfficialExamYears(questions))
@@ -186,6 +189,7 @@ function submitExam() {
   }
   history.value = saveTakkenMockRecord(record)
   lastRecord.value = record
+  examGame.recordMockCompletion('takken', score, paper.value.length)
   reviewFilter.value = wrongQuestionIds.length > 0 ? 'wrong' : 'all'
   stage.value = 'report'
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -269,6 +273,7 @@ function reinforceNow() {
     <section class="section">
       <div class="container takken-shell tk-mock-shell">
         <TakkenSubnav v-if="stage !== 'exam'" />
+        <ExamGameHud v-if="stage !== 'exam'" exam-id="takken" compact />
 
         <!-- SETUP STAGE -->
         <template v-if="stage === 'setup'">

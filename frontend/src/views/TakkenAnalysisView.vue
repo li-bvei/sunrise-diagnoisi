@@ -1,14 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { ArrowRight, Delete, UploadFilled } from '@element-plus/icons-vue'
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
+import TakkenCountdownBanner from '@/components/takken/TakkenCountdownBanner.vue'
 import { TAKKEN_QUESTIONS } from '@/utils/takkenQuestionModel'
-import type { TakkenAttemptMap, TakkenPracticeMode, TakkenUploadPayload } from '@/types/takken'
-import { clearTakkenUpload, isMastered, isUnpracticed, loadTakkenAttempts, loadTakkenExamDate, loadTakkenUpload, needsReview, saveTakkenExamDate, saveTakkenUpload } from '@/utils/takkenStorage'
-import { classifyCsvCategory, classifyTakkenTag, TAKKEN_CATEGORY_ORDER, TAKKEN_CATEGORY_WEIGHTS, type TakkenCategory } from '@/utils/takkenCategories'
+import type { TakkenAttemptMap, TakkenPracticeMode } from '@/types/takken'
+import { isMastered, isUnpracticed, loadTakkenAttempts, needsReview } from '@/utils/takkenStorage'
+import { classifyTakkenTag, TAKKEN_CATEGORY_ORDER, TAKKEN_CATEGORY_WEIGHTS, type TakkenCategory } from '@/utils/takkenCategories'
 import { resolveCoreTopic } from '@/utils/takkenKnowledge'
 import { TakkenCsvParseError, parseTakkenCsvFile } from '@/utils/takkenCsvImport'
+import {
+  appendCustomMockCsvSession,
+  buildTakkenMockProfile,
+  isBaselineEnabled,
+  loadActiveMockSessions,
+  removeCustomMockCsvSession,
+  setBaselineEnabled,
+  type TakkenMockSessionEntry,
+} from '@/utils/takkenProfile'
 import type { TakkenLabel } from '@/data/takkenLabels'
 import { TAKKEN_SYLLABUS } from '@/data/takkenSyllabus'
 import { useTakkenDisplay } from '@/utils/takkenI18n'
@@ -19,7 +30,10 @@ const questions = TAKKEN_QUESTIONS
 const attempts: TakkenAttemptMap = loadTakkenAttempts()
 const router = useRouter()
 
-const uploadPayload = ref<TakkenUploadPayload | null>(loadTakkenUpload())
+const baselineOn = ref(isBaselineEnabled())
+const mockSessions = ref<TakkenMockSessionEntry[]>(loadActiveMockSessions())
+const mockProfile = computed(() => buildTakkenMockProfile(questions, mockSessions.value))
+
 const uploadFailure = ref<unknown>(null)
 const uploadError = computed(() => {
   const error = uploadFailure.value
@@ -32,21 +46,37 @@ const uploadError = computed(() => {
 const uploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 
+function refreshSessions() {
+  mockSessions.value = loadActiveMockSessions()
+}
+
+function toggleBaseline() {
+  baselineOn.value = !baselineOn.value
+  setBaselineEnabled(baselineOn.value)
+  refreshSessions()
+}
+
 function pickFile() {
   fileInput.value?.click()
 }
 
 async function handleFileChange(event: Event) {
   const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
+  const files = input.files ? [...input.files] : []
+  if (!files.length) return
   uploading.value = true
   uploadFailure.value = null
+  let added = 0
   try {
-    const records = await parseTakkenCsvFile(file)
-    const payload: TakkenUploadPayload = { fileName: file.name, uploadedAt: new Date().toISOString(), records }
-    saveTakkenUpload(payload)
-    uploadPayload.value = payload
+    for (const file of files) {
+      const records = await parseTakkenCsvFile(file)
+      appendCustomMockCsvSession(file.name, records)
+      added += 1
+    }
+    refreshSessions()
+    if (added > 0) {
+      ElMessage.success(t(`已导入 ${added} 份模考 CSV，推题画像已自动更新`, `模試CSVを ${added} 件読み込み、出題プロファイルを更新しました`))
+    }
   } catch (error) {
     uploadFailure.value = error
   } finally {
@@ -55,73 +85,10 @@ async function handleFileChange(event: Event) {
   }
 }
 
-function removeUpload() {
-  clearTakkenUpload()
-  uploadPayload.value = null
+function removeSession(sessionId: string) {
+  removeCustomMockCsvSession(sessionId)
+  refreshSessions()
 }
-
-interface CsvStat { total: number; correct: number }
-
-function csvAccuracy(stat: CsvStat): number {
-  return stat.total === 0 ? 0 : Math.round((stat.correct / stat.total) * 100)
-}
-
-const csvOverall = computed<CsvStat | null>(() => {
-  if (!uploadPayload.value) return null
-  const records = uploadPayload.value.records
-  return { total: records.length, correct: records.filter((record) => record.correct).length }
-})
-
-interface CsvCategoryStat extends CsvStat { category: TakkenCategory }
-
-const csvCategoryStats = computed<CsvCategoryStat[]>(() => {
-  if (!uploadPayload.value) return []
-  const map = new Map<TakkenCategory, CsvCategoryStat>()
-  for (const record of uploadPayload.value.records) {
-    const category = classifyCsvCategory(record.categoryRaw)
-    let entry = map.get(category)
-    if (!entry) {
-      entry = { category, total: 0, correct: 0 }
-      map.set(category, entry)
-    }
-    entry.total += 1
-    if (record.correct) entry.correct += 1
-  }
-  return [...map.values()].sort((a, b) => csvAccuracy(a) - csvAccuracy(b))
-})
-
-interface CsvSubStat extends CsvStat { category: TakkenCategory; subItem: string }
-
-const csvSubStats = computed<CsvSubStat[]>(() => {
-  if (!uploadPayload.value) return []
-  const map = new Map<string, CsvSubStat>()
-  for (const record of uploadPayload.value.records) {
-    const category = classifyCsvCategory(record.categoryRaw)
-    const key = `${category}__${record.subItemRaw}`
-    let entry = map.get(key)
-    if (!entry) {
-      entry = { category, subItem: record.subItemRaw, total: 0, correct: 0 }
-      map.set(key, entry)
-    }
-    entry.total += 1
-    if (record.correct) entry.correct += 1
-  }
-  return [...map.values()].sort((a, b) => csvAccuracy(a) - csvAccuracy(b))
-})
-
-const examDate = ref<string | null>(loadTakkenExamDate())
-const examDateModel = computed({
-  get: () => examDate.value,
-  set: (value: string | null) => {
-    examDate.value = value
-    saveTakkenExamDate(value)
-  },
-})
-const daysLeft = computed(() => {
-  if (!examDate.value) return null
-  const target = new Date(`${examDate.value}T00:00:00+09:00`)
-  return Math.ceil((target.getTime() - Date.now()) / 86_400_000)
-})
 
 interface TagStat { tag: string; coreId: string; category: TakkenCategory; total: number; reviewed: number; needsReview: number; mastered: number }
 
@@ -182,7 +149,8 @@ const rankedCategoryStats = computed(() => [...categoryStats.value]
     return b.total - a.total
   }))
 const priorityCategory = computed(() => rankedCategoryStats.value[0] ?? null)
-const otherCategoryStats = computed(() => rankedCategoryStats.value.slice(1))
+const unpracticedTotal = computed(() => questions.filter((question) => isUnpracticed(attempts[question.id])).length)
+const allCaughtUp = computed(() => totalMistakes.value > 0 && needsReviewTotal.value === 0 && unpracticedTotal.value === 0)
 
 interface ReviewCounts { needsReview: number; mastered: number; total: number }
 function progressKind(stat: ReviewCounts): 'needsReview' | 'unpracticed' | 'mastered' {
@@ -196,12 +164,12 @@ function practiceModeFor(stat: ReviewCounts): TakkenPracticeMode {
   if (kind === 'unpracticed') return 'unpracticed'
   return 'random'
 }
-const priorityKind = computed(() => priorityCategory.value ? progressKind(priorityCategory.value) : null)
-const unpracticedTotal = computed(() => questions.filter((question) => isUnpracticed(attempts[question.id])).length)
-const allCaughtUp = computed(() => totalMistakes.value > 0 && needsReviewTotal.value === 0 && unpracticedTotal.value === 0)
 
-function practiceCategory(stat: CategoryStat) {
-  void router.push({ path: '/tools/takken-quiz', query: { category: stat.category, mode: practiceModeFor(stat) } })
+function practiceCategoryName(category: TakkenCategory) {
+  void router.push({ path: '/tools/takken-quiz', query: { category, mode: 'all' } })
+}
+function practiceCoreId(coreId: string) {
+  void router.push({ path: '/tools/takken', query: { coreTopic: coreId } })
 }
 function practiceCore(stat: TagStat) {
   void router.push({ path: '/tools/takken-quiz', query: { coreTopic: stat.coreId, mode: practiceModeFor(stat) } })
@@ -212,17 +180,6 @@ function practiceRandom() {
 function practiceQuestion(id: string) {
   void router.push({ path: '/tools/takken-quiz', query: { question: id } })
 }
-
-interface HighPriorityQuestion { id: string; title: string; coreLabel: string; timesReported: number }
-const highPriorityQuestions = computed<HighPriorityQuestion[]>(() => questions
-  .filter((question) => question.timesReported >= 2)
-  .map((question) => ({
-    id: question.id,
-    title: question.title,
-    coreLabel: topicName(resolveCoreTopic(question.tag, question.title, question.stem)),
-    timesReported: question.timesReported,
-  }))
-  .sort((a, b) => b.timesReported - a.timesReported))
 
 interface SyllabusMatch { label: TakkenLabel; matched: boolean; errorCount: number }
 
@@ -253,24 +210,158 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
   <div class="page-surface takken-page">
     <section class="page-hero compact">
       <div class="container">
-        <span class="eyebrow">{{ t('宅建考试刷题', '宅建 学習分析') }}</span>
-        <h1>{{ t('薄弱分析', '弱点分析') }}</h1>
-        <p>{{ t('直接告诉你现在最该先练哪一科、哪些核心考点待补强。', '今優先して対策すべき科目と弱点論点を一目で確認できます。') }}</p>
+        <span class="eyebrow">{{ t('宅建考试 · 成绩诊断与弱项分析', '宅建 模試分析・弱点診断') }}</span>
+        <h1>{{ t('个人模考诊断与薄弱分析', '模試成績プロファイル・弱点分析') }}</h1>
+        <p>{{ t('融合你的历史模拟考成绩（45题免除制）与站内刷题记录，精准锁定最高性价比提分方向，并自动反哺每日推题。', '過去の模試成績（45問免除制）と演習履歴を統合し、最短で合格ラインを超える補強ポイントを診断します。') }}</p>
       </div>
     </section>
 
     <section class="section">
       <div class="container takken-shell">
         <TakkenSubnav />
+        <TakkenCountdownBanner />
 
-        <div class="takken-countdown">
-          <div v-if="examDate && daysLeft !== null" class="takken-countdown-number">
-            <strong>{{ Math.abs(daysLeft) }}</strong>
-            <span>{{ daysLeft > 0 ? t('天后考试', '日後に本試験') : daysLeft === 0 ? t('就是今天', '本日が試験日') : t('天前已考试', '日前に終了') }}</span>
+        <!-- PERSONAL MOCK EXAM PROFILE & ROI DIAGNOSTICS -->
+        <section v-if="mockProfile.sessions.length" class="tk-card tk-diag-panel">
+          <div class="tk-section-head">
+            <div>
+              <span class="eyebrow">{{ t('已同步至每日智能推题引擎', '毎日のスマート出題エンジンに反映済') }}</span>
+              <h2>{{ t(`你的 ${mockProfile.sessions.length} 次模拟考综合诊断（共 ${mockProfile.totalRecords} 题）`, `模試 ${mockProfile.sessions.length} 回 総合診断（計 ${mockProfile.totalRecords} 問）`) }}</h2>
+            </div>
+            <div class="tk-diag-top-actions">
+              <input ref="fileInput" type="file" accept=".csv,text/csv" multiple class="takken-upload-input-hidden" @change="handleFileChange">
+              <el-button size="default" :loading="uploading" @click="pickFile">
+                <el-icon><UploadFilled /></el-icon>{{ t('追加模考 CSV', '模試CSVを追加') }}
+              </el-button>
+            </div>
           </div>
-          <div v-else class="takken-countdown-empty">{{ t('设置考试日期，开始倒计时', '試験日を設定してカウントダウン') }}</div>
-          <el-date-picker v-model="examDateModel" type="date" value-format="YYYY-MM-DD" format="YYYY/MM/DD" :placeholder="t('选择宅建考试日期', '試験日を選択')" />
-        </div>
+
+          <p v-if="uploadError" class="takken-upload-error">{{ uploadError }}</p>
+
+          <div class="tk-metrics tk-metrics-4">
+            <div>
+              <strong>{{ mockProfile.avgScore45 }}<small> / 45</small></strong>
+              <span>{{ t('全部模考均分', '全模試平均点') }}</span>
+            </div>
+            <div>
+              <strong>{{ mockProfile.recent3AvgScore45 }}<small> / 45</small></strong>
+              <span>{{ t('最近 3 次均分', '直近3回平均') }}</span>
+            </div>
+            <div>
+              <strong>{{ mockProfile.bestScore45 }}<small> / 45</small></strong>
+              <span>{{ t('历史最高分', '過去最高点') }}</span>
+            </div>
+            <div>
+              <strong>{{ mockProfile.safeTarget45 }}<small> / 45</small></strong>
+              <span>{{ t('免除制稳过线', '免除安全圏目標') }}</span>
+            </div>
+          </div>
+
+          <h3 class="tk-sub-heading">{{ t('四大科目提分 ROI 优先级（按最易提分排序）', '4科目 得点アップ優先度（伸びしろ順）') }}</h3>
+          <div class="tk-roi-grid">
+            <article v-for="(item, idx) in mockProfile.subjectDiagnostics" :key="item.category" class="tk-roi-card" :class="{ top: idx === 0 }">
+              <div class="tk-roi-head">
+                <span class="tk-roi-rank">P{{ idx + 1 }}</span>
+                <strong>{{ categoryLabel(item.category) }}</strong>
+                <span class="tk-roi-score">{{ item.avgScore }} / {{ item.examWeight }}</span>
+              </div>
+              <div class="tk-roi-bars">
+                <span>{{ t(`目标 ${item.targetScore}/${item.examWeight}（差距 -${item.gapToTarget} 分 · 正确率 ${item.accuracy}%）`, `目標 ${item.targetScore}/${item.examWeight}（差 -${item.gapToTarget} 点・正答率 ${item.accuracy}%）`) }}</span>
+                <div class="takken-progress-track">
+                  <i :class="{ warn: item.avgScore < item.targetScore }" :style="{ width: `${Math.min(100, Math.round((item.avgScore / item.examWeight) * 100))}%` }" />
+                </div>
+              </div>
+              <p class="tk-roi-advice">{{ t(item.advice.zh, item.advice.ja) }}</p>
+              <button type="button" class="text-link" @click="practiceCategoryName(item.category)">
+                {{ t('立即强化这一科', 'この科目を特訓する') }}<el-icon><ArrowRight /></el-icon>
+              </button>
+            </article>
+          </div>
+
+          <h3 class="tk-sub-heading">{{ t('历次模考成绩走势（45 题免除制）', '模試スコア推移（45問免除制）') }}</h3>
+          <div class="tk-table-scroll">
+            <table class="tk-compare-table tk-mock-trend-table">
+              <thead>
+                <tr>
+                  <th>{{ t('日期', '実施日') }}</th>
+                  <th>{{ t('总分', '合計') }}</th>
+                  <th>{{ t('权利 /14', '権利 /14') }}</th>
+                  <th>{{ t('法令 /8', '法令 /8') }}</th>
+                  <th>{{ t('税・评定 /3', '税・評定 /3') }}</th>
+                  <th>{{ t('业法 /20', '業法 /20') }}</th>
+                  <th>{{ t('来源', 'データ') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in mockProfile.sessions" :key="s.id">
+                  <td>{{ s.date }}<span v-if="s.time" class="tk-trend-time"> {{ s.time }}</span></td>
+                  <td>
+                    <strong class="tk-trend-score" :class="{ pass: s.score >= 31, warn: s.score < 28 }">
+                      {{ s.score }} / {{ s.total }}
+                    </strong>
+                  </td>
+                  <td v-for="cat in TAKKEN_CATEGORY_ORDER" :key="cat">
+                    {{ s.byCategory[cat].correct }} / {{ s.byCategory[cat].total }}
+                  </td>
+                  <td>
+                    <span v-if="s.isBaseline" class="tk-source-pill">{{ t('个人档案', '履歴プリセット') }}</span>
+                    <button v-else type="button" class="text-link" @click="removeSession(s.id)">
+                      <el-icon><Delete /></el-icon>{{ t('移除', '削除') }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="tk-sub-heading">{{ t('25 核心考点真实模考薄弱排行（按失分率从高到低）', '25 重要論点 模試弱点ランキング（誤答率順）') }}</h3>
+          <div class="tk-weak-topic-grid">
+            <div v-for="stat in mockProfile.coreTopicStats.slice(0, 12)" :key="stat.topic.id" class="tk-weak-topic-row">
+              <div class="tk-weak-topic-main">
+                <strong>{{ topicName(stat.topic) }}</strong>
+                <span>{{ categoryLabel(stat.topic.category) }} · {{ t(`对 ${stat.correct}/${stat.total}（错 ${stat.wrong}）`, `正解 ${stat.correct}/${stat.total}（誤 ${stat.wrong}）`) }}</span>
+              </div>
+              <div class="tk-weak-topic-right">
+                <span :class="stat.accuracy < 60 ? 'takken-weak-badge' : 'takken-ok-badge'">{{ stat.accuracy }}%</span>
+                <button type="button" class="tk-mini-btn" @click="practiceCoreId(stat.topic.id)">
+                  {{ t('专项练', '特訓') }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="mockProfile.repeatedMissedLabels.length" class="tk-repeat-box">
+            <strong>{{ t('跨模考反复做错的原题：', '複数の模試で繰り返し間違えた問題：') }}</strong>
+            <div class="tk-repeat-pills">
+              <template v-for="item in mockProfile.repeatedMissedLabels" :key="item.label">
+                <button v-if="item.questionId" type="button" class="tk-digest-pill" @click="practiceQuestion(item.questionId)">
+                  <span>{{ item.label }}</span>
+                  <b>{{ t(`错 ${item.count} 次 · 立刻重做`, `${item.count} 回ミス・すぐ解く`) }}</b>
+                </button>
+                <span v-else class="tk-source-pill">{{ item.label }} ({{ item.count }})</span>
+              </template>
+            </div>
+          </div>
+
+          <div class="tk-baseline-toggle-row">
+            <label class="tk-toggle-label">
+              <input type="checkbox" :checked="baselineOn" @change="toggleBaseline">
+              <span>{{ t('计入已预置的 6 次历史模考成绩（2026/08–10，270 题）', 'プリセット済みの過去模試 6 回（2026/08〜10・270問）を含める') }}</span>
+            </label>
+          </div>
+        </section>
+
+        <section v-else class="tk-card tk-diag-panel">
+          <h2>{{ t('导入模考 CSV 开启个性化诊断', '模試CSVを読み込んで弱点診断を開始') }}</h2>
+          <p class="tk-note">{{ t('支持多选上传 takken-siken.com 导出的 CSV 成绩单，或重新开启内置的 6 次模考基线记录。', '宅建試験ドットコム等のCSVを複数まとめて読み込むか、プリセット模試6回をオンにできます。') }}</p>
+          <div class="tk-digest-actions">
+            <input ref="fileInput" type="file" accept=".csv,text/csv" multiple class="takken-upload-input-hidden" @change="handleFileChange">
+            <el-button type="primary" :loading="uploading" @click="pickFile">
+              <el-icon><UploadFilled /></el-icon>{{ t('选择 CSV 文件（可多选）', 'CSVファイルを選択（複数可）') }}
+            </el-button>
+            <el-button @click="toggleBaseline">{{ t('恢复内置 6 次模考基线', 'プリセット模試6回を復元') }}</el-button>
+          </div>
+        </section>
 
         <div class="tk-analysis-bridges">
           <RouterLink to="/tools/takken" class="tk-bridge-card">
@@ -287,79 +378,14 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
           </RouterLink>
         </div>
 
-        <div v-if="!priorityCategory" class="takken-priority-card empty">
-          <h2>{{ t('还没有可分析的记录', '分析できる履歴がまだありません') }}</h2>
-          <p>{{ t('先去刷几道题之后再回来看分析。', '数問演習してから再度ご確認ください。') }}</p>
-          <el-button type="primary" size="large" @click="practiceRandom">{{ t('去刷题', '演習を始める') }}</el-button>
-        </div>
-        <div v-else-if="allCaughtUp" class="takken-priority-card done">
-          <h2>🎉 {{ t('题库里的题目都已经掌握完了', '収録問題をすべて定着クリアしました') }}</h2>
-          <p>{{ t(`${totalMistakes} 道真题全部达到"已掌握"。可以做 45 题模拟考或随机巩固。`, `全 ${totalMistakes} 問が定着済です。45問模試で総仕上げを行いましょう。`) }}</p>
+        <div v-if="allCaughtUp" class="takken-priority-card done">
+          <h2>🎉 {{ t('站内题库已全部掌握', '収録問題をすべて定着クリアしました') }}</h2>
+          <p>{{ t(`${totalMistakes} 道真题全部达到已掌握状态，可以继续做 45 题模考巩固。`, `全 ${totalMistakes} 問が定着済です。45問模試で総仕上げを行いましょう。`) }}</p>
           <el-button type="primary" size="large" @click="practiceRandom">{{ t('随机复习一轮', 'ランダム復習へ') }}</el-button>
         </div>
-        <div v-else class="takken-priority-card">
-          <span class="takken-priority-eyebrow">{{ t('现在最该优先复习', '今もっとも優先すべき科目') }}</span>
-          <h2>{{ categoryLabel(priorityCategory.category) }}</h2>
-          <p v-if="priorityKind === 'needsReview'">
-            {{
-              t(
-                `还有 ${priorityCategory.needsReview} 题没掌握${priorityCategory.weight ? `（官方考试这科占 ${priorityCategory.weight} 题）` : ''}，已掌握 ${priorityCategory.mastered} / ${priorityCategory.total} 题。`,
-                `要復習 ${priorityCategory.needsReview} 問${priorityCategory.weight ? `（本試験 ${priorityCategory.weight} 問出題）` : ''}・定着済 ${priorityCategory.mastered} / ${priorityCategory.total} 問。`,
-              )
-            }}
-          </p>
-          <p v-else-if="priorityKind === 'unpracticed'">
-            {{
-              t(
-                `这一科还有 ${priorityCategory.total - priorityCategory.mastered} 题未完成${priorityCategory.weight ? `（官方考试这科占 ${priorityCategory.weight} 题）` : ''}，先从这一科开始。`,
-                `未完了 ${priorityCategory.total - priorityCategory.mastered} 問${priorityCategory.weight ? `（本試験 ${priorityCategory.weight} 問出題）` : ''}。この科目から始めましょう。`,
-              )
-            }}
-          </p>
-          <p v-else>{{ t('这一科已全部掌握，可以巩固其他科目或做随机复习。', 'この科目は定着済みです。他科目またはランダム復習に進みましょう。') }}</p>
-          <div class="takken-priority-bar"><i :style="{ width: `${(priorityCategory.mastered / priorityCategory.total) * 100}%` }" /></div>
-          <el-button type="primary" size="large" @click="practiceCategory(priorityCategory)">
-            {{ t('去练习这一科', 'この科目を特訓する') }}<el-icon class="el-icon--right"><ArrowRight /></el-icon>
-          </el-button>
-        </div>
-
-        <template v-if="otherCategoryStats.length > 0">
-          <h2 class="takken-section-title">{{ t('其他科目', 'その他の科目') }}</h2>
-          <div class="takken-priority-list">
-            <div v-for="stat in otherCategoryStats" :key="stat.category" class="takken-priority-row">
-              <div class="takken-priority-row-main">
-                <span class="takken-priority-row-name">{{ categoryLabel(stat.category) }}</span>
-                <span class="takken-priority-row-detail">
-                  <span v-if="stat.needsReview > 0" class="takken-weak-badge">{{ t(`仍需复习 ${stat.needsReview}`, `要復習 ${stat.needsReview}`) }}</span>
-                  <span v-else-if="stat.mastered < stat.total" class="takken-muted-badge">{{ t('还没开始复习', '未着手') }}</span>
-                  <span v-else class="takken-ok-badge">{{ t('已全部掌握', '定着済') }}</span>
-                  <span class="takken-priority-row-total">{{ t(`共 ${stat.total} 题`, `全 ${stat.total} 問`) }}</span>
-                </span>
-              </div>
-              <button type="button" class="text-link" @click="practiceCategory(stat)">{{ t('去练习', '演習へ') }}<el-icon><ArrowRight /></el-icon></button>
-            </div>
-          </div>
-        </template>
-
-        <template v-if="highPriorityQuestions.length > 0">
-          <h2 class="takken-section-title">🔥 {{ t('反复出错，重点关注', '繰り返しミス・要注意問題') }}</h2>
-          <p class="takken-hint">{{ t('这些题目被你记录为错题不止一次，建议优先单独练。', '複数回ミスとして記録された問題です。優先的に潰しましょう。') }}</p>
-          <div class="takken-priority-list">
-            <div v-for="item in highPriorityQuestions" :key="item.id" class="takken-priority-row">
-              <div class="takken-priority-row-main">
-                <span class="takken-priority-row-name">{{ item.title }}</span>
-                <span class="takken-priority-row-detail">
-                  <span class="takken-picker-badge priority">{{ t(`已记录 ${item.timesReported} 次`, `記録 ${item.timesReported} 回`) }}</span>
-                  <span class="takken-priority-row-total">{{ item.coreLabel }}</span>
-                </span>
-              </div>
-              <button type="button" class="text-link" @click="practiceQuestion(item.id)">{{ t('去练这道题', 'この問題を解く') }}<el-icon><ArrowRight /></el-icon></button>
-            </div>
-          </div>
-        </template>
 
         <details class="takken-toc">
-          <summary><span>{{ t('25 核心考点排行', '25 重要論点ランキング') }}</span><span class="takken-coverage-ratio">{{ t('按仍需复习数量从高到低', '要復習数が多い順') }}</span></summary>
+          <summary><span>{{ t('站内 528 题库 · 25 核心考点练习进度', '収録528問 · 25 重要論点の演習状況') }}</span><span class="takken-coverage-ratio">{{ t(`待复习 ${needsReviewTotal} · 未练 ${unpracticedTotal}`, `要復習 ${needsReviewTotal} ・ 未演習 ${unpracticedTotal}`) }}</span></summary>
           <div class="takken-toc-body">
             <div class="takken-table" style="--takken-table-cols: 3">
               <div class="takken-table-row takken-table-row--head">
@@ -388,68 +414,6 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
           </div>
         </details>
 
-        <details class="takken-toc" :open="!!uploadPayload">
-          <summary>
-            <span>{{ t('导入外部正确率数据（可选）', '外部サイトの学習CSVインポート（任意）') }}</span>
-            <span class="takken-coverage-ratio">{{ uploadPayload ? t(`已导入 ${uploadPayload.records.length} 条`, `${uploadPayload.records.length} 件読込済`) : t('未导入', '未読込') }}</span>
-          </summary>
-          <div class="takken-toc-body">
-            <p class="takken-hint">{{ t('支持 takken-siken.com 等刷题网站导出的 CSV 记录（自动识别 Shift-JIS），仅保存在本机浏览器，不上传服务器。', '宅建試験ドットコム等のCSV（Shift-JIS対応）を読み込めます。ブラウザ内のみで処理され送信されません。') }}</p>
-            <div class="takken-upload">
-              <input ref="fileInput" type="file" accept=".csv,text/csv" class="takken-upload-input-hidden" @change="handleFileChange">
-              <el-button size="large" :loading="uploading" @click="pickFile">
-                <el-icon><UploadFilled /></el-icon>{{ uploadPayload ? t('重新上传 CSV', 'CSVを再読込') : t('选择 CSV 文件', 'CSVファイルを選択') }}
-              </el-button>
-              <div v-if="uploadPayload" class="takken-upload-meta">
-                <span>{{ t('已加载', '読込済') }} <strong>{{ uploadPayload.fileName }}</strong> · {{ t(`${uploadPayload.records.length} 条记录`, `${uploadPayload.records.length} 件`) }}</span>
-                <button type="button" class="text-link" @click="removeUpload"><el-icon><Delete /></el-icon>{{ t('清除', 'クリア') }}</button>
-              </div>
-              <p v-if="uploadError" class="takken-upload-error">{{ uploadError }}</p>
-            </div>
-
-            <template v-if="uploadPayload && csvOverall">
-              <div class="takken-stats">
-                <div class="takken-stat"><strong>{{ csvOverall.total }}</strong><span>{{ t('CSV 练习总题数', 'CSV 総演習数') }}</span></div>
-                <div class="takken-stat"><strong>{{ csvAccuracy(csvOverall) }}%</strong><span>{{ t('真实正确率', '実正答率') }}</span></div>
-                <div class="takken-stat"><strong>{{ csvOverall.total - csvOverall.correct }}</strong><span>{{ t('CSV 中的错题数', '不正解数') }}</span></div>
-              </div>
-
-              <h3>{{ t('按大科目看真实正确率（按正确率从低到高）', '科目別 正答率（低い順）') }}</h3>
-              <div class="takken-category-grid">
-                <div v-for="stat in csvCategoryStats" :key="stat.category" class="takken-category-card">
-                  <div class="takken-category-card-head">
-                    <span>{{ categoryLabel(stat.category) }}</span>
-                    <span class="takken-category-card-count">{{ stat.correct }} / {{ stat.total }}</span>
-                  </div>
-                  <div class="takken-progress-track"><i :class="{ warn: csvAccuracy(stat) < 60 }" :style="{ width: `${csvAccuracy(stat)}%` }" /></div>
-                  <div class="takken-category-card-foot">
-                    <span :class="csvAccuracy(stat) < 60 ? 'takken-weak-badge' : 'takken-ok-badge'">{{ t('正确率', '正答率') }} {{ csvAccuracy(stat) }}%</span>
-                  </div>
-                </div>
-              </div>
-
-              <h3>{{ t('按细目看真实正确率（按正确率从低到高）', '細目別 正答率（低い順）') }}</h3>
-              <div class="takken-table" style="--takken-table-cols: 4">
-                <div class="takken-table-row takken-table-row--head">
-                  <div class="takken-table-cell">{{ t('科目', '科目') }}</div>
-                  <div class="takken-table-cell">{{ t('细目', '細目') }}</div>
-                  <div class="takken-table-cell">{{ t('练习数', '演習数') }}</div>
-                  <div class="takken-table-cell">{{ t('正确率', '正答率') }}</div>
-                </div>
-                <div v-for="stat in csvSubStats" :key="`${stat.category}-${stat.subItem}`" class="takken-table-row">
-                  <div class="takken-table-cell"><span class="takken-table-cell-label">{{ t('科目', '科目') }}</span>{{ categoryLabel(stat.category) }}</div>
-                  <div class="takken-table-cell"><span class="takken-table-cell-label">{{ t('细目', '細目') }}</span>{{ stat.subItem }}</div>
-                  <div class="takken-table-cell"><span class="takken-table-cell-label">{{ t('练习数', '演習数') }}</span>{{ stat.correct }} / {{ stat.total }}</div>
-                  <div class="takken-table-cell">
-                    <span class="takken-table-cell-label">{{ t('正确率', '正答率') }}</span>
-                    <span :class="csvAccuracy(stat) < 60 ? 'takken-weak-badge' : 'takken-ok-badge'">{{ csvAccuracy(stat) }}%</span>
-                  </div>
-                </div>
-              </div>
-            </template>
-          </div>
-        </details>
-
         <details class="takken-toc">
           <summary><span>{{ t('参考教材考点覆盖（选读）', '参考テキスト論点カバー率') }}</span><span class="takken-coverage-ratio">{{ t('按题数从高到低', '収録問題数順') }}</span></summary>
           <p class="takken-hint takken-toc-body">{{ t('按主流宅建教材目录整理的知识点覆盖参考。', '主要テキスト項目ごとの収録問題数の目安です。') }}</p>
@@ -469,6 +433,12 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
             </div>
           </details>
         </details>
+
+        <div v-if="!priorityCategory && !mockProfile.sessions.length" class="takken-priority-card empty">
+          <h2>{{ t('还没有可分析的记录', '分析できる履歴がまだありません') }}</h2>
+          <p>{{ t('先去刷几道题之后再回来看分析。', '数問演習してから再度ご確認ください。') }}</p>
+          <el-button type="primary" size="large" @click="practiceRandom">{{ t('去刷题', '演習を始める') }}</el-button>
+        </div>
       </div>
     </section>
   </div>

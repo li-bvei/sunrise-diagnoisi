@@ -73,7 +73,7 @@ export function parseTakkenCsv(text: string): TakkenUploadRecord[] {
   for (const line of lines.slice(1)) {
     const cells = parseCsvLine(line)
     const resultRaw = (cells[resultIndex] ?? '').trim()
-    if (resultRaw !== '○' && resultRaw !== '×') continue
+    if (resultRaw !== '○' && resultRaw !== '×' && resultRaw !== '-') continue
     const { label, url } = extractHyperlinkLabel((cells[sourceIndex] ?? '').trim())
     const categoryRaw = (cells[categoryIndex] ?? '').trim()
     const subItemRaw = (cells[subItemIndex] ?? '').trim()

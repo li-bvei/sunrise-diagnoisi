@@ -10,24 +10,29 @@ import { useSettingsStore } from '@/stores/settings'
 const settings = useSettingsStore()
 const router = useRouter()
 const query = ref('')
+
+const utilityTools = computed(() => tools.filter((tool) => tool.id !== 'takken'))
+
 const filteredTools = computed(() => {
   const normalizedQuery = query.value.trim().toLocaleLowerCase()
-  return tools.filter((tool) => {
+  return utilityTools.value.filter((tool) => {
     const searchable = `${settings.text(tool.name)} ${settings.text(tool.description)}`.toLocaleLowerCase()
     return !normalizedQuery || searchable.includes(normalizedQuery)
   })
 })
 
 const copy = computed(() => settings.locale === 'zh-CN' ? {
-  title: '工具箱',
+  title: '实用工具箱',
   count: (number: number) => `${number} 项工具`,
   search: '搜索工具',
   empty: '没有找到匹配的工具',
+  backExam: '返回考证训练营',
 } : {
-  title: 'ツールボックス',
+  title: '実用ツールボックス',
   count: (number: number) => `${number} 件`,
   search: 'ツールを検索',
   empty: '該当するツールがありません',
+  backExam: '資格試験トレーニングへ戻る',
 })
 
 function selectTool(tool: DiagnosisTool) {
@@ -41,8 +46,9 @@ function selectTool(tool: DiagnosisTool) {
       <section class="toolbox-content">
         <header class="toolbox-heading">
           <div>
+            <RouterLink to="/" class="text-link toolbox-back-link">← {{ copy.backExam }}</RouterLink>
             <h1>{{ copy.title }}</h1>
-            <span>{{ copy.count(tools.length) }}</span>
+            <span>{{ copy.count(utilityTools.length) }}</span>
           </div>
           <div class="toolbox-heading-actions">
             <div class="language-switch" aria-label="Language">

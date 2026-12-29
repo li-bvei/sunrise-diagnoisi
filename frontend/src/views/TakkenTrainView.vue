@@ -7,6 +7,10 @@ import TakkenBilingualText from '@/components/takken/TakkenBilingualText.vue'
 import TakkenSubnav from '@/components/takken/TakkenSubnav.vue'
 import TakkenJudgeCard from '@/components/takken/TakkenJudgeCard.vue'
 import TakkenSessionSummary from '@/components/takken/TakkenSessionSummary.vue'
+import TakkenCountdownBanner from '@/components/takken/TakkenCountdownBanner.vue'
+import ExamGameHud from '@/components/exam/ExamGameHud.vue'
+import { useExamGame } from '@/utils/examGame'
+import { buildTakkenMockProfile } from '@/utils/takkenProfile'
 import { TAKKEN_QUESTIONS } from '@/utils/takkenQuestionModel'
 import { TAKKEN_TOPICS } from '@/utils/takkenData'
 import { buildTakkenCards, type TakkenCard } from '@/utils/takkenCards'
@@ -45,6 +49,7 @@ import type { TakkenAttemptMap, TakkenAttemptRecord, TakkenCardResult, TakkenDai
 const route = useRoute()
 const router = useRouter()
 const { displayMode, isJaUi, setDisplayMode, t, both, categoryLabel, topicName, topicSummary } = useTakkenDisplay()
+const examGame = useExamGame()
 
 const LANG_MODES = computed<{ value: TakkenDisplayMode; label: string }[]>(() => [
   { value: 'ja', label: '日本語' },
@@ -66,11 +71,13 @@ const dailyMode = ref<DailyMode>(route.query.mode === 'reinforce' ? 'reinforce' 
 const SIZES = [15, 30, 50]
 const size = ref(30)
 
+const mockProfile = computed(() => buildTakkenMockProfile(questions))
+
 const plan = computed(() => {
   if (dailyMode.value === 'reinforce') {
-    return buildReinforcementSession(cards, records, questionRecords, size.value)
+    return buildReinforcementSession(cards, records, questionRecords, size.value, new Date(), Math.random, mockProfile.value.externalProfile)
   }
-  return buildTakkenSession(cards, records, questionRecords, size.value)
+  return buildTakkenSession(cards, records, questionRecords, size.value, new Date(), Math.random, mockProfile.value.externalProfile)
 })
 const planSize = computed(() => plan.value.cards.length)
 const mix = computed(() => [
@@ -86,7 +93,7 @@ const totalDueCount = computed(() => dueCardCount.value + dueQuestionCount.value
 const masteredCount = computed(() => cards.filter((card) => isMastered(records[card.id])).length)
 
 const coreTopicStats = computed(() =>
-  computeCoreTopicStats(questions, cards, questionRecords, records, TAKKEN_TOPICS),
+  computeCoreTopicStats(questions, cards, questionRecords, records, TAKKEN_TOPICS, new Date(), mockProfile.value.externalProfile.topicErrorRate),
 )
 const readiness = computed(() => estimateExamReadiness(coreTopicStats.value))
 
@@ -198,6 +205,8 @@ function answer(value: boolean) {
   const correct = value === card.answer
   choice.value = value
   results.value[index.value] = correct ? 'ok' : 'wrong'
+  const wasReviewOrTransfer = transferCardIds.value.has(card.id) || needsReview(records[card.id]) || isDueToday(records[card.id])
+  examGame.recordAnswer({ examId: 'takken', correct, wasReviewOrTransfer })
   if (practiceOnly.value) return
   recordBeforeAnswer = records[card.id]
   records[card.id] = applyTakkenAnswer(recordBeforeAnswer, correct)
@@ -283,6 +292,24 @@ function startTransferForTopics(coreTopicIds: string[]) {
   run(pool, () => t('举一反三 · 同考点强化', '類題ドリル・同論点強化'))
 }
 
+function startMockMistakesDrill() {
+  const missedSet = new Set(mockProfile.value.matchedMissedQuestionIds)
+  const pool = cards
+    .filter((c) => missedSet.has(c.questionId))
+    .sort((a, b) => {
+      const aCount = mockProfile.value.externalProfile.missedQuestionCounts.get(a.questionId) ?? 0
+      const bCount = mockProfile.value.externalProfile.missedQuestionCounts.get(b.questionId) ?? 0
+      if (bCount !== aCount) return bCount - aCount
+      return (records[a.id]?.mastered ? 1 : 0) - (records[b.id]?.mastered ? 1 : 0)
+    })
+    .slice(0, size.value)
+  if (!pool.length) {
+    ElMessage.info(t('暂无可匹配的模考错题卡', '該当する模試ミス肢が見つかりません'))
+    return
+  }
+  run(pool, () => t('模考历史错题专攻', '模試ミス集中特訓'))
+}
+
 function reinforceTodayMistakes() {
   const missedQIds = new Set(todayMissedQuestions.value.map((q) => q.id))
   const missedCoreIds = new Set(todayMissedSummary.value.map((m) => m.id))
@@ -343,6 +370,29 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             </div>
 
             <template v-else>
+              <TakkenCountdownBanner :unmastered-cards="cards.length - masteredCount" />
+              <ExamGameHud exam-id="takken" />
+              <section v-if="mockProfile.sessions.length" class="tk-card tk-profile-strip">
+                <div class="tk-profile-strip-info">
+                  <span class="eyebrow">{{ t('个人模考学习画像已联动', '模試成績プロファイル連携中') }}</span>
+                  <p>
+                    {{
+                      t(
+                        `已分析你 ${mockProfile.sessions.length} 次模考（共 ${mockProfile.totalRecords} 题，均分 ${mockProfile.avgScore45}/45，近 3 次 ${mockProfile.recent3AvgScore45}/45）。每日推题已自动加权你的薄弱考点，并命中题库内 ${mockProfile.matchedMissedQuestionIds.length} 道真实模考错题。`,
+                        `模試 ${mockProfile.sessions.length} 回（計 ${mockProfile.totalRecords} 問・平均 ${mockProfile.avgScore45}/45・直近3回 ${mockProfile.recent3AvgScore45}/45）を反映中。弱点論点と一致する ${mockProfile.matchedMissedQuestionIds.length} 問のミスを優先出題します。`,
+                      )
+                    }}
+                  </p>
+                </div>
+                <div class="tk-profile-strip-actions">
+                  <button type="button" class="tk-primary tk-sm" @click="startMockMistakesDrill">
+                    {{ t(`专刷模考 ${mockProfile.matchedMissedQuestionIds.length} 道错题`, `模試ミス ${mockProfile.matchedMissedQuestionIds.length} 問を特訓`) }}
+                  </button>
+                  <RouterLink to="/tools/takken-analysis" class="tk-ghost tk-sm">
+                    {{ t('查看提分诊断', '弱点診断を見る') }}
+                  </RouterLink>
+                </div>
+              </section>
               <section class="tk-card tk-today">
                 <div class="tk-today-top">
                   <span class="eyebrow">{{ t('宅建 · 每日智能学习闭环（5问免除版）', '宅建 · 毎日スマート演習（5問免除対応）') }}</span>
@@ -476,6 +526,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             <div class="tk-progress" aria-hidden="true">
               <span v-for="(card, order) in queue" :key="card.id" :class="[results[order], { current: order === index }]"></span>
             </div>
+            <ExamGameHud exam-id="takken" compact />
             <Transition name="tk-swap" mode="out-in">
               <TakkenJudgeCard
                 :key="current.id"

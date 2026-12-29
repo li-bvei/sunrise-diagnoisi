@@ -12,6 +12,14 @@ const MODES = computed<{ value: TakkenDisplayMode; label: string }[]>(() => [
 </script>
 
 <template>
+  <div class="exam-top-switcher-wrap">
+    <div class="exam-switcher-pills" role="navigation" :aria-label="t('切换考试科目', '資格試験切替')">
+      <RouterLink to="/" class="exam-pill">{{ t('考证大厅', '試験ホーム') }}</RouterLink>
+      <RouterLink to="/tools/takken" class="exam-pill active">{{ t('宅建士', '宅建士') }}</RouterLink>
+      <RouterLink to="/exam/fe" class="exam-pill">{{ t('基本情报 FE', '基本情報 FE') }}</RouterLink>
+      <RouterLink to="/exam/boki" class="exam-pill">{{ t('日商簿记', '日商簿記') }}</RouterLink>
+    </div>
+  </div>
   <div class="takken-subnav-wrap">
     <nav class="takken-subnav" :aria-label="t('宅建学习导航', '宅建学習ナビ')">
       <RouterLink to="/tools/takken" class="takken-subnav-link">{{ t('今日学习', '今日の学習') }}</RouterLink>

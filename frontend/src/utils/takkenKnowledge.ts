@@ -472,6 +472,7 @@ export function computeCoreTopicStats(
   cardRecords: TakkenAttemptMap,
   topics: TakkenTopic[],
   now: Date = new Date(),
+  externalTopicErrorRate?: Map<string, number>,
 ): CoreTopicMasteryStat[] {
   const byCore = new Map<string, {
     questions: TakkenQuestion[]
@@ -532,10 +533,12 @@ export function computeCoreTopicStats(
     const totalUnits = bucket.questions.length + bucket.cards.length
     const masteryRatio = totalUnits > 0 ? masteredUnits / totalUnits : 0
     const errorRate = totalAttempts > 0 ? totalWrong / totalAttempts : null
+    const externalErr = externalTopicErrorRate?.get(topic.id) ?? 0
     const urgencyScore =
       dueTodayUnits * 3 +
       needsReviewUnits * 4 +
       (errorRate !== null ? errorRate * 10 : 0) +
+      externalErr * (topic.examWeight * 4 + 6) +
       repeatMistakeBoost * 1.5 +
       topic.examWeight * (1 - masteryRatio)
 
