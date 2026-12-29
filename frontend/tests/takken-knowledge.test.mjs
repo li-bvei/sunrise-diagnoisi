@@ -41,6 +41,17 @@ test('all 25 core topics (5-question exemption) have unique ids and every questi
   }
 })
 
+test('land price publication and appraisal questions belong to 不动产价格评定, not to 国税', () => {
+  const appraisal = questions.filter((q) => /^税.*(地价公示|地価公示|鉴定评价|鑑定評価)/.test(q.tag))
+  assert.ok(appraisal.length >= 7)
+  for (const q of appraisal) {
+    assert.equal(runtime.resolveCoreTopic(q.tag, q.title, q.stem).id, 'zei-hyoutei', q.id)
+  }
+  // Tag-only lookups (language labels, weak-point list) must agree, and an unnamed tax tag stays with 国税.
+  assert.equal(runtime.resolveCoreTopic('税に関する法令・登录免许税').id, 'zei-kokuzei')
+  assert.equal(runtime.resolveCoreTopic('税に関する法令').id, 'zei-kokuzei')
+})
+
 test('findTransferQuestions returns distinct sibling questions from the same core topic', () => {
   const sample = questions.find((q) => q.tag.includes('建筑'))
   assert.ok(sample)
