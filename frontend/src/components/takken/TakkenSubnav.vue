@@ -28,6 +28,7 @@ const MODES = computed<{ value: TakkenDisplayMode; label: string }[]>(() => [
       <RouterLink to="/tools/takken-quiz" class="takken-subnav-link">{{ t('整题库', '過去問演習') }}</RouterLink>
       <RouterLink to="/tools/takken-notes" class="takken-subnav-link">{{ t('知识梳理', '論点まとめ') }}</RouterLink>
       <RouterLink to="/tools/takken-analysis" class="takken-subnav-link">{{ t('薄弱分析', '弱点分析') }}</RouterLink>
+      <RouterLink to="/tools/takken-desk" class="takken-subnav-link takken-subnav-game">{{ t('签约检问所', '契約検問所') }}</RouterLink>
     </nav>
 
     <div class="tk-lang-switch" role="group" :aria-label="t('刷题语言模式', '表示言語モード')">

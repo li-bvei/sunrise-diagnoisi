@@ -112,9 +112,9 @@ onMounted(async () => {
                 <el-icon><ArrowRight /></el-icon>
               </RouterLink>
               <div class="exam-card-sublinks">
+                <RouterLink to="/tools/takken-desk">{{ t('伪契约游戏 Demo', '偽契約ゲーム Demo') }}</RouterLink>
                 <RouterLink to="/tools/takken-mock">{{ t('45题模考', '45問模試') }}</RouterLink>
-                <RouterLink to="/tools/takken-map">{{ t('考点地图', '論点マップ') }}</RouterLink>
-                <RouterLink to="/tools/takken-notes">{{ t('知识梳理', '論点まとめ') }}</RouterLink>
+                <RouterLink to="/tools/takken-analysis">{{ t('成绩诊断', '成績診断') }}</RouterLink>
               </div>
             </div>
           </article>

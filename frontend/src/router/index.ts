@@ -91,6 +91,8 @@ const router = createRouter({
         { path: 'tools/takken-quiz', name: 'takken-quiz', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenQuizView.vue'), meta: { title: { zh: '宅建整题练习', ja: '宅建過去問演習' } } },
         { path: 'tools/takken-notes', name: 'takken-notes', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenTopicsView.vue'), meta: { title: { zh: '宅建考点速查', ja: '宅建要点整理' } } },
         { path: 'tools/takken-analysis', name: 'takken-analysis', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenAnalysisView.vue'), meta: { title: { zh: '宅建薄弱分析', ja: '宅建弱点分析' } } },
+        { path: 'tools/takken-desk', name: 'takken-desk', beforeEnter: ensureTakkenData, component: () => import('@/views/TakkenDeskGameView.vue'), meta: { title: { zh: '宅建签约检问所', ja: '宅建 契約検問所' } } },
+        { path: 'tools/takken-audit', redirect: '/tools/takken-desk' },
         { path: 'tools/highly-skilled-pr', redirect: '/tools/highly-skilled' },
         { path: 'tools/j-skip', redirect: '/tools/highly-skilled' },
         { path: 'guide', redirect: '/' },
