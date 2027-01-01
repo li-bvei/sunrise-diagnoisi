@@ -97,9 +97,9 @@ onUnmounted(() => cancelAnimationFrame(frame))
       <div><strong>{{ Math.round(solid * progress) }}</strong><span>/ {{ cards.length }}</span></div>
     </div>
     <h2>{{ headline }}</h2>
-    <p v-if="missed.length" class="tk-note">
-      {{ t(`本次未过的 ${missed.length} 张卡已自动排入「明天到期复习」，后续按 1 → 3 → 7 → 15 → 30 天动态巩固。`, `ミスした ${missed.length} 枚を明日の復習に追加しました（1→3→7→15→30日間隔で定着）。`) }}
-    </p>
+    <div v-if="missed.length" class="tk-summary-chips">
+      <span class="tk-stat-chip warn">{{ t(`未过 ${missed.length} 张 → 明日复习`, `ミス ${missed.length} 枚 → 明日復習`) }}</span>
+    </div>
 
     <ul v-if="weakCoreTopics.length" class="tk-weak tk-weak-rich">
       <li v-for="(item, index) in weakCoreTopics.slice(0, TOPICS_SHOWN)" :key="item.topic.id" :style="{ '--i': index }">

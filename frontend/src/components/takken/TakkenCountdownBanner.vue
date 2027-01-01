@@ -57,9 +57,9 @@ const formattedDate = computed(() => info.value.examDate.replace(/-/g, '/'))
         </div>
       </div>
       <div class="tk-countdown-sub">
-        <span>{{ t(`目标考试日：${formattedDate}`, `目標試験日：${formattedDate}`) }}</span>
-        <span v-if="!compact && info.daysLeft > 0">
-          · {{ t(`按剩余天数建议每天练 ${info.recommendedDailyCards} 张判断卡`, `残り日数目安：毎日 ${info.recommendedDailyCards} 肢`) }}
+        <span>{{ formattedDate }}</span>
+        <span v-if="!compact && info.daysLeft > 0" class="tk-countdown-pace">
+          {{ t(`日均 ${info.recommendedDailyCards} 卡`, `毎日 ${info.recommendedDailyCards} 肢`) }}
         </span>
       </div>
     </div>

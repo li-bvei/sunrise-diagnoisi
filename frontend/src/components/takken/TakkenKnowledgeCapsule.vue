@@ -97,7 +97,7 @@ function appendPresetReason(preset: { zh: string; ja: string }) {
       </section>
 
       <section v-if="card?.variants?.length" class="tk-capsule-block tk-capsule-variants">
-        <h4><el-icon aria-hidden="true"><RefreshRight /></el-icon>{{ t('举一反三 · 变式自测（先想答案，再点展开）', '類題アレンジ自習（考えてからタップで確認）') }}</h4>
+        <h4><el-icon aria-hidden="true"><RefreshRight /></el-icon>{{ t('举一反三 · 变式自测', '類題アレンジ自習') }}</h4>
         <div class="tk-variant-list">
           <div v-for="(variant, index) in card.variants" :key="index" class="tk-variant-item">
             <button
@@ -135,7 +135,7 @@ function appendPresetReason(preset: { zh: string; ja: string }) {
     </template>
 
     <section v-if="emphasize || note?.reason" class="tk-capsule-block tk-capsule-reason">
-      <h4>{{ t('3 秒记录错因（下次复习直接提醒自己）', '間違い原因メモ（次回復習で表示）') }}</h4>
+      <h4>{{ t('记录错因', '間違い原因メモ') }}</h4>
       <div class="tk-reason-chips">
         <button
           v-for="preset in REASON_PRESETS_BILINGUAL"
@@ -203,8 +203,7 @@ function appendPresetReason(preset: { zh: string; ja: string }) {
     <div v-if="(transferCardCount ?? 0) > 0 || (transferQuestions && transferQuestions.length > 0)" class="tk-transfer-bar">
       <template v-if="(transferCardCount ?? 0) > 0">
         <div class="tk-transfer-copy">
-          <strong>{{ t('举一反三 · 同考点迁移验证', '類題ドリル · 同一論点で定着チェック') }}</strong>
-          <span>{{ t(`不背原题，立刻用「${topicName(coreTopic)}」的其他年份真题检验是否真正掌握`, `「${topicName(coreTopic)}」の別年度過去問で応用力をその場で確認`) }}</span>
+          <strong>{{ t('同考点迁移', '同論点ドリル') }} · {{ topicName(coreTopic) }}</strong>
         </div>
         <button
           type="button"
@@ -212,14 +211,13 @@ function appendPresetReason(preset: { zh: string; ja: string }) {
           :disabled="transferInjected"
           @click="emit('injectTransfer')"
         >
-          {{ transferInjected ? t('已加入接下来的队列 ✓', '次のキューに追加済み ✓') : t(`插队加练 ${transferCardCount} 张同考点卡`, `同論点の肢を ${transferCardCount} 枚追加`) }}
+          {{ transferInjected ? t('已加入队列 ✓', '追加済み ✓') : t(`插队加练 ${transferCardCount} 张`, `別肢を ${transferCardCount} 枚追加`) }}
         </button>
       </template>
 
       <template v-if="transferQuestions && transferQuestions.length > 0">
         <div class="tk-transfer-copy">
-          <strong>{{ t('举一反三 · 同考点同类真题', '類題演習 · 同一論点の別年度過去問') }}</strong>
-          <span>{{ t(`换一道「${topicName(coreTopic)}」真题趁热打铁：`, `同じ「${topicName(coreTopic)}」の別問題に挑戦：`) }}</span>
+          <strong>{{ t('同考点真题', '同論点の過去問') }} · {{ topicName(coreTopic) }}</strong>
         </div>
         <div class="tk-transfer-links">
           <button

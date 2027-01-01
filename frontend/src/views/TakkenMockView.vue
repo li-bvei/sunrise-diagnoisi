@@ -261,11 +261,12 @@ function reinforceNow() {
     <section class="page-hero compact takken-hero">
       <div class="container takken-hero-inner">
         <div class="takken-hero-text">
-          <span class="eyebrow">{{ t('宅建 45 题全真模拟（5问免除版）', '宅建 45 問模擬試験（5問免除対応）') }}</span>
+          <span class="eyebrow">{{ t('5问免除 · 45 题制', '5問免除 · 45問制') }}</span>
           <h1>{{ t('真题套卷 & 考纲权重模考', '年度別本試験 ＆ 出題比率スマート模試') }}</h1>
         </div>
         <div class="takken-hero-actions">
-          <span class="takken-hero-status">{{ t('交卷后自动算分，所有错题同步写入每日强化与举一反三队列', '採点後、不正解問題は自動で毎日の復習・類題キューに連携されます') }}</span>
+          <span class="tk-stat-chip">{{ t('RETIO · 问1～问45', 'RETIO · 問1〜問45') }}</span>
+          <span class="tk-stat-chip accent">110 {{ t('分钟', '分') }}</span>
         </div>
       </div>
     </section>
@@ -281,12 +282,17 @@ function reinforceNow() {
             <div class="tk-mock-timer-row">
               <label class="tk-toggle-label">
                 <input v-model="timed" type="checkbox">
-                <span>{{ t('启用 110 分钟正式考试倒计时（登録講習修了者・5问免除官方时长，取消则不限时）', '110分タイマーを有効にする（登録講習修了者・5問免除の本試験時間）') }}</span>
+                <span>{{ t('110 分钟限时', '110分タイマー') }}</span>
               </label>
+              <div class="tk-mini-pills">
+                <span class="tk-stat-chip">{{ t('权利 14', '権利 14') }}</span>
+                <span class="tk-stat-chip">{{ t('法令 8', '法令 8') }}</span>
+                <span class="tk-stat-chip">{{ t('税 3', '税 3') }}</span>
+                <span class="tk-stat-chip">{{ t('业法 20', '業法 20') }}</span>
+              </div>
             </div>
 
-            <h2>{{ t('按年份刷完整官方真题套卷（問1〜問45）', '年度別 公式過去問セット（問1〜問45）') }}</h2>
-            <p class="tk-note">{{ t('来源于日本官方 RETIO（不動産適正取引推進機構）公开过去问，已剔除免除的 5 问，合格线采用官方「登録講習修了者」基准（45题制）。', '不動産適正取引推進機構（RETIO）公表の本試験問題。問46〜50を除外し、登録講習修了者の合格基準点（45問中）で判定します。') }}</p>
+            <h2>{{ t('官方真题套卷（問1〜問45）', '年度別 公式過去問セット（問1〜問45）') }}</h2>
             <div class="tk-mock-years">
               <div v-for="item in officialYears" :key="item.era" class="tk-mock-year-card">
                 <div>
@@ -303,14 +309,13 @@ function reinforceNow() {
               </div>
             </div>
 
-            <h2 class="tk-mock-subhead">{{ t('智能组卷 45 题模考', '出題比率どおり 45 問スマート模試') }}</h2>
-            <p class="tk-note">{{ t('严格按 5 问免除官方出题权重抽取：权利关系 14 + 法令 8 + 税 3 + 宅建业法 20 = 45 题。', '本試験の出題数どおりに自動抽出：権利関係14・法令8・税3・宅建業法20＝計45問。') }}</p>
+            <h2 class="tk-mock-subhead">{{ t('考纲权重 45 题组卷', '出題比率どおり 45 問模試') }}</h2>
             <div class="tk-mock-smart-row">
               <button type="button" class="tk-primary" @click="startExam({ type: 'weighted', focusWeak: false })">
-                {{ t('新题优先 · 智能 45 题模考', '未演習優先・45問模試') }}
+                {{ t('新题优先 · 45 题模考', '未演習優先・45問模試') }}
               </button>
               <button type="button" class="tk-ghost" @click="startExam({ type: 'weighted', focusWeak: true })">
-                {{ t('薄弱狙击 · 错题加权 45 题模考', '弱点集中・45問模試') }}
+                {{ t('错题加权 · 45 题模考', '弱点集中・45問模試') }}
               </button>
             </div>
           </section>

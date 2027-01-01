@@ -72,11 +72,8 @@ function openNotes(coreTopicId: string) {
 
         <template v-else>
           <header class="tk-card exam-page-intro">
-            <span class="eyebrow">{{ examId === 'fe' ? t('基本情报 FE · 16 大核心考点地图', '基本情報 FE · 16 重要論点マップ') : t('日商簿记 3级・2级 · 16 大核心考点地图', '日商簿記 3級・2級 · 16 重要論点マップ') }}</span>
+            <span class="eyebrow">{{ examId === 'fe' ? t('基本情报 FE · 16 核心考点', '基本情報 FE · 16 重要論点') : t('日商簿记 3级・2级 · 16 核心考点', '日商簿記 3級・2級 · 16 重要論点') }}</span>
             <h1>{{ t('考点掌握全景图', '論点別定着マップ') }}</h1>
-            <p class="tk-lead">
-              {{ t('按考试科目拆解核心高频考点，直观查看待强化错题与掌握度，点击任意考点即可直达专项刷题或知识速查。', '出題分野ごとに重要論点を整理。要復習数や定着率を確認し、ワンクリックで論点特訓・まとめへ移動できます。') }}
-            </p>
           </header>
 
           <section v-for="group in grouped" :key="group.section.id" class="tk-card exam-map-section">

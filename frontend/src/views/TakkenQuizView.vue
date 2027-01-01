@@ -355,13 +355,11 @@ function heroCtaAction() {
 
         <div v-if="!currentQuestion" class="takken-empty">
           <el-icon :size="34"><CircleCheck /></el-icon>
-          <h3>{{ filteredQuestions.length === 0 ? t('这个分类下还没有题目', 'この分類に問題がありません') : t('这个范围内暂时没有题目', 'この条件に該当する問題がありません') }}</h3>
-          <p v-if="filteredQuestions.length > 0">{{ t('切换到其他筛选条件，或直接选一个新的练习范围：', '他のフィルターに切り替えるか、別の問題を選んでください：') }}</p>
-          <p v-else>{{ t('试试切换到其他分类，或选择"全部类型"。', '他の科目に切り替えるか「全科目」を選んでください。') }}</p>
+          <h3>{{ filteredQuestions.length === 0 ? t('该分类暂无题目', 'この分類に問題がありません') : t('当前范围已清空', 'この条件の問題はありません') }}</h3>
           <div v-if="filteredQuestions.length > 0" class="takken-empty-actions">
-            <el-button size="default" @click="setMode('unpracticed')">{{ t('去做未练习题', '未演習問題へ') }}</el-button>
-            <el-button size="default" @click="pickerVisible = true">{{ t('去选题', '問題一覧へ') }}</el-button>
-            <el-button size="default" @click="setMode('all')">{{ t('查看全部题目', '全問題を見る') }}</el-button>
+            <el-button size="default" @click="setMode('unpracticed')">{{ t('未练习题', '未演習問題') }}</el-button>
+            <el-button size="default" @click="pickerVisible = true">{{ t('选题列表', '問題一覧') }}</el-button>
+            <el-button size="default" @click="setMode('all')">{{ t('全部题目', '全問題') }}</el-button>
           </div>
         </div>
 
@@ -384,17 +382,14 @@ function heroCtaAction() {
                 </button>
               </div>
 
-              <details v-if="previousAttemptSummary" class="takken-prev-result">
-                <summary>
-                  {{
-                    t(
-                      `上次作答：${previousAttemptSummary.lastResult === 'correct' ? '答对' : '答错'} · 已练习 ${previousAttemptSummary.attempts} 次`,
-                      `前回：${previousAttemptSummary.lastResult === 'correct' ? '正解' : '不正解'} ・ 演習 ${previousAttemptSummary.attempts} 回`,
-                    )
-                  }}
-                </summary>
-                <p>{{ t('本题当前状态为"仍需复习"，可以直接重新作答，不会影响之前的记录。', 'このまま再解答できます。過去の履歴は保持されます。') }}</p>
-              </details>
+              <div v-if="previousAttemptSummary" class="takken-prev-pill">
+                {{
+                  t(
+                    `上次：${previousAttemptSummary.lastResult === 'correct' ? '答对' : '答错'} · 已练 ${previousAttemptSummary.attempts} 次`,
+                    `前回：${previousAttemptSummary.lastResult === 'correct' ? '正解' : '不正解'} ・ ${previousAttemptSummary.attempts} 回`,
+                  )
+                }}
+              </div>
 
               <!-- Chinese prompt summary is shown only outside pure Japanese mode -->
               <section v-if="reviewCard && displayMode !== 'ja'" class="takken-review takken-review-question">

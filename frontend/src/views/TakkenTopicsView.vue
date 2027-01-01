@@ -219,8 +219,7 @@ function backToTop() {
 
           <div v-if="totalSearchHits === 0" class="takken-empty">
             <el-icon :size="34"><WarningFilled /></el-icon>
-            <h3>{{ t('没有找到匹配的内容', '該当する内容が見つかりませんでした') }}</h3>
-            <p>{{ t('换个简短关键词（比如「35条」「抵当」「解除」「建蔽率」），支持空格多词组合。', '短いキーワード（例：35条、抵当権、解除、建蔽率）やスペース区切りで再検索してください。') }}</p>
+            <h3>{{ t('未找到匹配内容', '該当する内容がありません') }}</h3>
           </div>
 
           <div v-else class="tk-search-groups">
@@ -271,7 +270,6 @@ function backToTop() {
                   <p class="takken-review-hint">{{ t('条文依据', '根拠条文') }}：{{ entry.table.law }}</p>
                 </div>
               </div>
-              <p v-else class="tk-note">{{ t('对比表正文含中文总结，点右上角按钮可展开。', '比較まとめ表には中国語解説が含まれます。右上のボタンから表示できます。') }}</p>
             </section>
 
             <!-- 3. Matched reference notes -->
@@ -401,7 +399,6 @@ function backToTop() {
                     <p class="takken-review-hint">{{ t('条文依据', '根拠条文') }}：{{ entry.table.law }}</p>
                   </div>
                 </div>
-                <p v-else class="tk-note">{{ t('对比表正文含中文总结，点击上方按钮展开。', '比較まとめ表には中国語解説が含まれます。上のボタンから表示できます。') }}</p>
               </section>
 
               <!-- Section B: Aggregated Confusions & Memory Hooks (hidden by default in pure ja mode) -->
@@ -512,10 +509,7 @@ function backToTop() {
               </button>
             </div>
 
-            <p v-if="!showZhSupplements" class="tk-card tk-note">
-              {{ t('对比速记表含中文归纳，点击上方按钮即可展开查阅。', '比較まとめ表には中国語解説が含まれます。右上の「中国語比較表を表示」から閲覧できます。') }}
-            </p>
-            <template v-else>
+            <template v-if="showZhSupplements">
               <section v-for="group in filteredTableGroups" :key="group.category" class="tk-map-group">
                 <header class="tk-map-group-head">
                   <h2>{{ categoryLabel(group.category) }}</h2>

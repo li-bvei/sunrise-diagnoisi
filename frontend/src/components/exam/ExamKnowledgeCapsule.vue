@@ -125,7 +125,7 @@ const showExplainZh = computed(() => displayMode.value === 'zh' || displayMode.v
     </div>
 
     <div v-if="variants?.length" class="tk-capsule-variants">
-      <span class="tk-capsule-label">{{ t('举一反三 · 变式快问（点击看答案）', '類題チェック（タップで解答表示）') }}</span>
+      <span class="tk-capsule-label">{{ t('举一反三 · 变式快问', '類題チェック') }}</span>
       <div class="tk-variant-list">
         <button
           v-for="(variant, idx) in variants"
@@ -150,7 +150,7 @@ const showExplainZh = computed(() => displayMode.value === 'zh' || displayMode.v
     </div>
 
     <div v-if="emphasize" class="tk-capsule-reasons">
-      <span class="tk-capsule-label">{{ t('标记错因（下次针对提醒）', 'ミス要因を記録') }}</span>
+      <span class="tk-capsule-label">{{ t('错因标签', 'ミス要因') }}</span>
       <div class="tk-reason-pills">
         <button
           v-for="preset in REASON_PRESETS_BILINGUAL"
@@ -174,8 +174,8 @@ const showExplainZh = computed(() => displayMode.value === 'zh' || displayMode.v
       >
         {{
           transferInjected
-            ? t('已加入同考点举一反三题，点「下一题」立刻练', '同論点の類題を追加済。「次へ」で演習できます')
-            : t(`当场举一反三：插队加练 ${transferCount} 道同考点题`, `類題特訓：同論点の別問題を ${transferCount} 問追加`)
+            ? t('已加入队列 ✓', '追加済 ✓')
+            : t(`插队加练 ${transferCount} 道同考点题`, `同論点の別問題を ${transferCount} 問追加`)
         }}
       </button>
     </div>

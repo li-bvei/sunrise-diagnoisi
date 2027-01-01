@@ -84,16 +84,16 @@ function choiceState(value: boolean): string {
             <el-icon aria-hidden="true"><Close v-if="result === 'wrong'" /><Check v-else /></el-icon>
             {{
               result === 'wrong'
-                ? t('答错了 · 已自动展开考点精讲', '不正解 · 要点解説を表示中')
+                ? t('答错了', '不正解')
                 : result === 'guess'
-                  ? t('标记为蒙对 · 明天强化复习', '勘で正解扱い · 明日再出題')
+                  ? t('蒙对 · 明日复习', '勘で正解 · 明日復習')
                   : t('答对了', '正解')
             }}
             <span>{{ t('正确判断', '正解') }}：<b>{{ answerLabel }}</b></span>
           </p>
-          <p v-if="card.wholeExplain" class="tk-note">
-            {{ t(`下面是整题解析，这张卡是原题的第 ${card.position} 个选项。`, `以下は問題全体の解説です（選択肢 ${card.position}）。`) }}
-          </p>
+          <span v-if="card.wholeExplain" class="tk-stat-chip">
+            {{ t(`整题解析 · 选项 ${card.position}`, `全体解説 · 肢 ${card.position}`) }}
+          </span>
 
           <TakkenExplainList :parts="card.explain" :reset-key="card.id" />
 
@@ -124,9 +124,11 @@ function choiceState(value: boolean): string {
               class="tk-ghost"
               @click="showCapsuleOnCorrect = true"
             >
-              {{ t('展开精讲与举一反三', '要点解説・類題を見る') }}
+              {{ t('考点精讲', '要点解説') }}
             </button>
-            <span v-else-if="result === 'guess'" class="tk-note">{{ t('已按未掌握记录，明天再练', '未定着として明日復習に追加') }}</span>
+            <button v-else-if="result === 'guess'" type="button" class="tk-ghost" disabled>
+              ✓ {{ t('已标蒙对', '勘で正解済') }}
+            </button>
             <button type="button" class="tk-primary" @click="emit('next')">
               {{ isLast ? t('查看复盘单', '結果を見る') : t('下一张', '次へ') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
             </button>

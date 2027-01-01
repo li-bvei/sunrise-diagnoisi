@@ -70,14 +70,14 @@ watch(() => props.examId, (id) => { void initExam(id) })
 
 const examTitle = computed(() => props.examId === 'fe'
   ? {
-      eyebrow: t('基本情报技术者（FE）· 科目A + 科目B 每日闭环', '基本情報技術者試験（FE）· 科目A＋科目B スマート演習'),
-      headline: (n: number) => t(`${n} 道精选真题，约 ${Math.max(3, Math.round(n * 1.2))} 分钟`, `${n} 問の演習セット（目安 約 ${Math.max(3, Math.round(n * 1.2))} 分）`),
-      lead: t('融合 IPA 令和5〜8年 公开题与 16 个核心考点，科目B 伪代码独立等宽排版，答错即弹核心法则、遮挡对比表与同考点举一反三加练。', 'IPA令和5〜8年度公開問題と16重要論点を収録。科目B擬似言語を見やすく表示し、誤答時は比較表・類題追加演習で即定着させます。'),
+      eyebrow: t('基本情报 FE · 科目A + 科目B', '基本情報 FE · 科目A＋科目B'),
+      headline: (n: number) => t(`${n} 道精选真题`, `${n} 問の演習セット`),
+      minutes: (n: number) => Math.max(3, Math.round(n * 1.2)),
     }
   : {
-      eyebrow: t('日商簿记（3级・2级）· 商业与工业簿记每日闭环', '日商簿記検定（3級・2級）· 商業・工業スマート演習'),
-      headline: (n: number) => t(`${n} 道高频计算与综合题，约 ${Math.max(3, Math.round(n * 1.4))} 分钟`, `${n} 問の計算・総合セット（目安 約 ${Math.max(3, Math.round(n * 1.4))} 分）`),
-      lead: t('覆盖 3 级商业簿记、2 级商业簿记与 2 级工业簿记，配合「分录特训」借贷交互练习，按 1→3→7→15→30 天间隔重复巩固。', '3級商業・2級商業・2級工業を網羅。「仕訳特訓」と連携し、1→3→7→15→30日の間隔反復で合格力を引き上げます。'),
+      eyebrow: t('日商簿记 3级・2级', '日商簿記 3級・2級'),
+      headline: (n: number) => t(`${n} 道计算与综合题`, `${n} 問の計算・総合セット`),
+      minutes: (n: number) => Math.max(3, Math.round(n * 1.4)),
     })
 
 const selectedSection = ref<string | null>(null)
@@ -300,13 +300,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                     }}
                   </span>
                 </div>
-                <h1>{{ examTitle.headline(plan.questions.length) }}</h1>
-                <p class="tk-lead">{{ examTitle.lead }}</p>
+                <h1>{{ examTitle.headline(plan.questions.length) }}<small class="tk-time-chip">≈ {{ examTitle.minutes(plan.questions.length) }} {{ t('分钟', '分') }}</small></h1>
 
                 <div v-if="examId === 'boki'" class="exam-boki-cta-strip">
-                  <span>{{ t('推荐先练交互式借贷分录，再刷计算与财务报表选择题：', 'まずは借方・貸方を組み立てる対話式仕訳特訓がおすすめです：') }}</span>
+                  <strong>{{ t('借贷交互分录', '対話式仕訳特訓') }}</strong>
                   <RouterLink to="/exam/boki/journal" class="tk-ghost tk-sm">
-                    {{ t('前往交互式分录特训 →', '対話式仕訳特訓へ →') }}
+                    {{ t('开始分录特训 →', '仕訳特訓へ →') }}
                   </RouterLink>
                 </div>
 
@@ -457,7 +456,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <button type="button" class="tk-primary" :disabled="pickedIndex === null" @click="submitAnswer">
                   {{ t('确认作答', '解答を確認する') }}
                 </button>
-                <span v-if="pickedIndex === null" class="tk-note">{{ t('先选一个选项，再提交核对', '選択肢を選んでから確認してください') }}</span>
               </div>
 
               <div v-else class="takken-feedback" :class="currentAnswer.correct ? 'correct' : 'wrong'" aria-live="polite">
@@ -497,15 +495,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </div>
 
           <div v-else key="summary" class="tk-card exam-summary-card">
-            <span class="eyebrow">{{ t('本轮训练完成', 'セッション完了') }}</span>
-            <h1>{{ t(`答对 ${sessionStats.correct} / ${sessionStats.total} 题（正确率 ${sessionStats.accuracy}%）`, `正解 ${sessionStats.correct} / ${sessionStats.total} 問（正答率 ${sessionStats.accuracy}%）`) }}</h1>
-            <p class="tk-lead">
-              {{
-                sessionStats.missed.length
-                  ? t(`有 ${sessionStats.missed.length} 道错题已自动加入 1 天后间隔复习队列，可趁热再刷一遍或复制给 AI 深度答疑。`, `${sessionStats.missed.length} 問の不正解を自動で復習キューへ登録しました。今すぐ再演習またはAI復習できます。`)
-                  : t('本轮全对！所有题目已按间隔记忆推后复习时间。', '全問正解です！間隔反復スケジュールを更新しました。')
-              }}
-            </p>
+            <span class="eyebrow">{{ t('本轮完成', 'セッション完了') }}</span>
+            <h1>{{ t(`${sessionStats.correct} / ${sessionStats.total} 正确（${sessionStats.accuracy}%）`, `正解 ${sessionStats.correct} / ${sessionStats.total}（${sessionStats.accuracy}%）`) }}</h1>
+            <div class="tk-summary-chips">
+              <span v-if="sessionStats.missed.length" class="tk-stat-chip warn">{{ t(`错题 ${sessionStats.missed.length} → 明日复习`, `ミス ${sessionStats.missed.length} 問 → 明日復習`) }}</span>
+              <span v-else class="tk-stat-chip accent">{{ t('全对通关 ✓', '全問正解 ✓') }}</span>
+            </div>
             <div class="exam-summary-actions">
               <button
                 v-if="sessionStats.missed.length"

@@ -1691,11 +1691,11 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .exam-hub-sub { margin: 0; font-size: 14px; color: var(--color-text-secondary); max-width: 680px; line-height: 1.7; }
 .exam-hub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
 .exam-card {
-  display: flex; flex-direction: column; gap: 12px; padding: 20px;
+  display: flex; flex-direction: column; gap: 14px; padding: 22px;
   border: 1px solid var(--color-border); border-radius: 20px;
   background: var(--color-card); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
-.exam-card:hover { transform: translateY(-2px); border-color: var(--color-primary); box-shadow: 0 12px 30px rgba(15, 23, 42, .06); }
+.exam-card:hover { transform: translateY(-2px); border-color: var(--color-primary); box-shadow: 0 14px 34px rgba(15, 23, 42, .07); }
 .exam-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .exam-badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .exam-badge.takken { background: #eff6ff; color: #1d4ed8; }
@@ -1703,23 +1703,24 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .exam-badge.boki { background: #fef3c7; color: #b45309; }
 .exam-xp-pill { font-size: 12px; font-weight: 700; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .exam-card h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
-.exam-card-desc { margin: 0; font-size: 13px; color: var(--color-text-secondary); line-height: 1.65; flex: 1; }
 .exam-card-metrics {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-  padding: 10px; border-radius: 12px; background: var(--color-page); text-align: center;
+  padding: 12px 10px; border-radius: 14px; background: var(--color-page); text-align: center;
+  margin-top: auto;
 }
-.exam-card-metrics strong { display: block; font-size: 18px; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.exam-card-metrics strong { display: block; font-size: 20px; color: var(--color-text); font-variant-numeric: tabular-nums; }
 .exam-card-metrics span { font-size: 11px; color: var(--color-text-secondary); }
 .exam-card-actions { display: grid; gap: 10px; }
 .exam-main-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; width: 100%; }
-.exam-card-sublinks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; }
+.exam-card-sublinks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 2px; }
 .exam-card-sublinks a { color: var(--color-text-secondary); text-decoration: none; font-weight: 600; }
 .exam-card-sublinks a:hover { color: var(--color-primary-dark); text-decoration: underline; }
 .exam-hub-toolbox-strip {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 14px 18px; border: 1px dashed var(--color-border); border-radius: 14px;
+  padding: 13px 18px; border: 1px solid var(--color-border); border-radius: 14px;
   background: var(--color-card); font-size: 13px; color: var(--color-text-secondary);
 }
+.exam-toolbox-tags { font-weight: 600; color: var(--color-text-secondary); }
 
 /* Shared Exam Study / Code Block / Bilingual Stem */
 .exam-section-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
@@ -1875,15 +1876,40 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 600; }
 .tk-countdown-num-row strong { font-size: 24px; line-height: 1; font-weight: 800; color: var(--color-primary-dark); font-variant-numeric: tabular-nums; }
 .tk-countdown-banner.compact .tk-countdown-num-row strong { font-size: 19px; }
 .tk-countdown-banner.sprint .tk-countdown-num-row strong { color: #c2410c; }
-.tk-countdown-sub { font-size: 12px; color: var(--color-text-secondary); }
+.tk-countdown-sub { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-secondary); }
+.tk-countdown-pace {
+  padding: 2px 8px; border-radius: 999px; background: rgba(37, 99, 235, .1);
+  color: var(--color-primary-dark); font-size: 11px; font-weight: 700;
+}
+.tk-countdown-banner.sprint .tk-countdown-pace { background: rgba(234, 88, 12, .12); color: #c2410c; }
 .tk-countdown-right { display: flex; align-items: center; gap: 8px; }
 
 .tk-profile-strip {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   margin-bottom: 16px; border-color: #bfdbfe; background: #f8fbff;
 }
-.tk-profile-strip-info { flex: 1; min-width: 240px; }
-.tk-profile-strip-info p { margin: 4px 0 0; font-size: 13px; color: var(--color-text-secondary); line-height: 1.65; }
+.tk-profile-strip-info { display: grid; gap: 8px; flex: 1; min-width: 240px; }
+.tk-profile-chips, .tk-mini-pills, .tk-summary-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tk-stat-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--color-border); background: var(--color-card);
+  color: var(--color-text); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.tk-stat-chip.accent { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+.tk-stat-chip.warn { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.tk-time-chip {
+  display: inline-block; margin-left: 10px; padding: 3px 10px; border-radius: 999px;
+  background: var(--color-page); border: 1px solid var(--color-border);
+  font-size: 13px; font-weight: 700; color: var(--color-text-secondary); vertical-align: middle;
+}
+.takken-prev-pill {
+  display: inline-flex; align-items: center; width: fit-content;
+  margin-bottom: 10px; padding: 4px 10px; border-radius: 999px;
+  background: var(--color-page); border: 1px solid var(--color-border);
+  font-size: 12px; font-weight: 700; color: var(--color-text-secondary);
+}
+.tk-mock-timer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .tk-profile-strip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .tk-diag-panel { display: grid; gap: 14px; margin-bottom: 18px; }

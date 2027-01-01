@@ -300,12 +300,11 @@ function goReinforce() {
             <div class="tk-mock-timer-row">
               <label class="tk-toggle-label">
                 <input v-model="timed" type="checkbox">
-                <span>{{ t('启用限时倒计时（取消则自由计时）', '制限時間タイマーを有効にする（オフで自由計測）') }}</span>
+                <span>{{ t('限时倒计时', '制限時間タイマー') }}</span>
               </label>
             </div>
 
             <h2>{{ examId === 'fe' ? t('基本情报 FE · 模拟考试', '基本情報技術者（FE）· 模擬試験') : t('日商簿记 3级・2级 · 模拟考试', '日商簿記 3級・2級 · 模擬試験') }}</h2>
-            <p class="tk-note">{{ t('交卷自动算分并获得经验值，所有错题自动写入每日强化与间隔复习队列。', '採点後に経験値を獲得でき、不正解問題は自動で毎日の弱点復習キューへ追加されます。') }}</p>
 
             <div class="tk-mock-years">
               <div v-for="preset in presets" :key="preset.id" class="tk-mock-year-card">

@@ -210,9 +210,8 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
   <div class="page-surface takken-page">
     <section class="page-hero compact">
       <div class="container">
-        <span class="eyebrow">{{ t('宅建考试 · 成绩诊断与弱项分析', '宅建 模試分析・弱点診断') }}</span>
-        <h1>{{ t('个人模考诊断与薄弱分析', '模試成績プロファイル・弱点分析') }}</h1>
-        <p>{{ t('融合你的历史模拟考成绩（45题免除制）与站内刷题记录，精准锁定最高性价比提分方向，并自动反哺每日推题。', '過去の模試成績（45問免除制）と演習履歴を統合し、最短で合格ラインを超える補強ポイントを診断します。') }}</p>
+        <span class="eyebrow">{{ t('5问免除 · 45 题制', '5問免除 · 45問制') }}</span>
+        <h1>{{ t('模考诊断与薄弱分析', '模試プロファイル・弱点分析') }}</h1>
       </div>
     </section>
 
@@ -352,35 +351,33 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
         </section>
 
         <section v-else class="tk-card tk-diag-panel">
-          <h2>{{ t('导入模考 CSV 开启个性化诊断', '模試CSVを読み込んで弱点診断を開始') }}</h2>
-          <p class="tk-note">{{ t('支持多选上传 takken-siken.com 导出的 CSV 成绩单，或重新开启内置的 6 次模考基线记录。', '宅建試験ドットコム等のCSVを複数まとめて読み込むか、プリセット模試6回をオンにできます。') }}</p>
+          <h2>{{ t('导入模考 CSV', '模試 CSV インポート') }}</h2>
           <div class="tk-digest-actions">
             <input ref="fileInput" type="file" accept=".csv,text/csv" multiple class="takken-upload-input-hidden" @change="handleFileChange">
             <el-button type="primary" :loading="uploading" @click="pickFile">
-              <el-icon><UploadFilled /></el-icon>{{ t('选择 CSV 文件（可多选）', 'CSVファイルを選択（複数可）') }}
+              <el-icon><UploadFilled /></el-icon>{{ t('选择 CSV（支持多选）', 'CSV を選択（複数可）') }}
             </el-button>
-            <el-button @click="toggleBaseline">{{ t('恢复内置 6 次模考基线', 'プリセット模試6回を復元') }}</el-button>
+            <el-button @click="toggleBaseline">{{ t('载入内置 6 次模考', 'プリセット6回を復元') }}</el-button>
           </div>
         </section>
 
         <div class="tk-analysis-bridges">
           <RouterLink to="/tools/takken" class="tk-bridge-card">
-            <strong>{{ t('今日智能闭环', '今日のスマート学習') }}</strong>
-            <span>{{ t('到期复习 + 错题精讲 + 举一反三连击', '復習期限＋要点解説＋類題ドリル') }}</span>
+            <strong>{{ t('每日训练', '毎日演習') }}</strong>
+            <span>{{ t('到期复习 · 错题强化', '復習期限・弱点補強') }}</span>
           </RouterLink>
           <RouterLink to="/tools/takken-map" class="tk-bridge-card">
-            <strong>{{ t('25 核心考点地图', '25 論点マップ') }}</strong>
-            <span>{{ t('融合判断卡与整题记录，精准定位薄弱点', '肢別と4肢の履歴を統合して弱点を可視化') }}</span>
+            <strong>{{ t('25 考点地图', '25 論点マップ') }}</strong>
+            <span>{{ t('专项突破 · 掌握度', '論点特訓・定着率') }}</span>
           </RouterLink>
           <RouterLink to="/tools/takken-mock" class="tk-bridge-card">
-            <strong>{{ t('45 题全真模拟考', '45問模擬試験') }}</strong>
-            <span>{{ t('令和元年～令和8年共 10 套官方完整套卷（5问免除），交卷自动入错题库', '令和元年〜令和8年の全10回本試験（5問免除）・採点後自動で復習連携') }}</span>
+            <strong>{{ t('45 题模拟考', '45問模擬試験') }}</strong>
+            <span>{{ t('10 套官方真题 · 110 分', '全10回公式過去問・110分') }}</span>
           </RouterLink>
         </div>
 
         <div v-if="allCaughtUp" class="takken-priority-card done">
-          <h2>🎉 {{ t('站内题库已全部掌握', '収録問題をすべて定着クリアしました') }}</h2>
-          <p>{{ t(`${totalMistakes} 道真题全部达到已掌握状态，可以继续做 45 题模考巩固。`, `全 ${totalMistakes} 問が定着済です。45問模試で総仕上げを行いましょう。`) }}</p>
+          <h2>🎉 {{ t(`全部 ${totalMistakes} 题已掌握`, `全 ${totalMistakes} 問 定着クリア`) }}</h2>
           <el-button type="primary" size="large" @click="practiceRandom">{{ t('随机复习一轮', 'ランダム復習へ') }}</el-button>
         </div>
 
@@ -415,8 +412,7 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
         </details>
 
         <details class="takken-toc">
-          <summary><span>{{ t('参考教材考点覆盖（选读）', '参考テキスト論点カバー率') }}</span><span class="takken-coverage-ratio">{{ t('按题数从高到低', '収録問題数順') }}</span></summary>
-          <p class="takken-hint takken-toc-body">{{ t('按主流宅建教材目录整理的知识点覆盖参考。', '主要テキスト項目ごとの収録問題数の目安です。') }}</p>
+          <summary><span>{{ t('教材考点覆盖', 'テキスト論点カバー率') }}</span><span class="takken-coverage-ratio">{{ t('按题数排序', '収録問題数順') }}</span></summary>
           <details v-for="entry in coverageByCategory" :key="entry.category" class="takken-toc takken-coverage">
             <summary>
               <span>{{ categoryLabel(entry.category) }}</span>
@@ -435,9 +431,8 @@ const coverageByCategory = computed(() => sortedCategoryStats.value
         </details>
 
         <div v-if="!priorityCategory && !mockProfile.sessions.length" class="takken-priority-card empty">
-          <h2>{{ t('还没有可分析的记录', '分析できる履歴がまだありません') }}</h2>
-          <p>{{ t('先去刷几道题之后再回来看分析。', '数問演習してから再度ご確認ください。') }}</p>
-          <el-button type="primary" size="large" @click="practiceRandom">{{ t('去刷题', '演習を始める') }}</el-button>
+          <h2>{{ t('暂无练习记录', '分析できる履歴がありません') }}</h2>
+          <el-button type="primary" size="large" @click="practiceRandom">{{ t('开始刷题', '演習を始める') }}</el-button>
         </div>
       </div>
     </section>

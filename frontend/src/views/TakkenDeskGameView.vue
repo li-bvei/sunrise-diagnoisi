@@ -621,10 +621,15 @@ function onBreachResolved({ success }: { success: boolean }) {
                   >
                     {{ t(adaptiveDiff.labelZh, adaptiveDiff.labelJa) }}
                   </span>
-                  <h2>{{ t('90 案精制申报短卡 · 0～3 处多雷逐条审核', '全90件 精選申告カード・0〜3か所マルチ違反監査') }}</h2>
-                  <p>
-                    {{ t('每案 4 张真实申报短卡（零大段考卷原题），可能有 0～3 处违规！逐条盖「适法 / 违规」，善用 3 点查证（盘问 1 / 底档 2 / UV 3）与「铁眼 +50% / 赌警徽 ×2」，评级 A 以上解锁 3D 检查站压轴战。', '1件4枚の申告カード（過去問長文なし）に0〜3か所の違反が潜む！全条に「適法／違反」を押印し、調査3点（尋問1・台帳2・UV3）と「鉄の眼+50%／バッジ賭け×2」で勝負。ランクA以上で3D最終迎撃戦が解放。') }}
-                  </p>
+                  <h2>{{ t('90 案申报短卡 · 逐条审核', '全90件 申告カード逐条審査') }}</h2>
+                  <div class="unified-rule-chips">
+                    <span>{{ t('每案 4 张短卡', '1件4枚') }}</span>
+                    <span>{{ t('0～3 处违规', '違反 0〜3か所') }}</span>
+                    <span>{{ t('查证 3 点', '調査 3点') }}</span>
+                    <span>{{ t('铁眼 +50%', '鉄の眼 +50%') }}</span>
+                    <span>{{ t('赌警徽 ×2', 'バッジ ×2') }}</span>
+                    <span>{{ t('A 级解锁 3D 拦截', 'A以上で3D迎撃') }}</span>
+                  </div>
                 </div>
                 <div class="desk-diff-meter">
                   <div class="desk-diff-meter-head">
@@ -637,8 +642,8 @@ function onBreachResolved({ success }: { success: boolean }) {
                   <span class="desk-diff-sub">
                     {{
                       recentAccPct !== null
-                        ? t(`近 12 案全对率 ${recentAccPct}% · 模考弱项自动加权`, `直近12件全問正解率 ${recentAccPct}%・模試弱点を優先`)
-                        : t('已接入 90 案精制双语申报单与模考弱项画像', '全90件の日中併記カード＋模試弱点プロファイル連動')
+                        ? t(`近 12 案全对 ${recentAccPct}%`, `直近12件全問正解 ${recentAccPct}%`)
+                        : t('90 案双语 · 弱项加权', '全90件・弱点優先')
                     }}
                   </span>
                 </div>
@@ -646,7 +651,7 @@ function onBreachResolved({ success }: { success: boolean }) {
 
               <!-- 6 COMPACT SCOPE PILLS -->
               <div class="desk-scope-row">
-                <span class="desk-scope-label">{{ t('出勤范围：', '出題範囲：') }}</span>
+                <span class="desk-scope-label">{{ t('范围', '範囲') }}</span>
                 <div class="desk-scope-pills" role="radiogroup">
                   <button
                     v-for="pill in SCOPE_PILLS"
@@ -668,10 +673,7 @@ function onBreachResolved({ success }: { success: boolean }) {
                   @click="startShift({ scope: selectedScope })"
                 >
                   <el-icon><Bell /></el-icon>
-                  <span>
-                    <strong>{{ t(`开启今夜逐条审核班（${AUDIT_CASE_COUNT} 位访客）`, `今夜の逐条審査シフト開始（${AUDIT_CASE_COUNT}名）`) }}</strong>
-                    <small>{{ t('全对 ¥60,000 · 铁眼 +50% · 赌警徽 ×2 · 同步复习与坏人目录', '全問正解 ¥60,000・鉄の眼+50%・バッジ×2・復習＆図鑑連動') }}</small>
-                  </span>
+                  <strong>{{ t(`开始夜班审核（${AUDIT_CASE_COUNT} 名访客）`, `夜勤シフト開始（${AUDIT_CASE_COUNT}名）`) }}</strong>
                 </button>
               </div>
             </section>
@@ -683,13 +685,13 @@ function onBreachResolved({ success }: { success: boolean }) {
                 class="desk-classic-toggle"
                 @click="showClassicShifts = !showClassicShifts"
               >
-                <span>{{ t(`📁 经典手写剧情班（NIGHT 01～${String(shifts.length).padStart(2, '0')} · 共 ${allRawCases.length} 案）`, `📁 本編ストーリーシフト（NIGHT 01〜${String(shifts.length).padStart(2, '0')}・全${allRawCases.length}件）`) }}</span>
-                <span>{{ showClassicShifts ? t('收起 ▲', '閉じる ▲') : t('展开选择 ▼', '開く ▼') }}</span>
+                <span>{{ t(`📁 剧情班次（NIGHT 01～${String(shifts.length).padStart(2, '0')} · ${allRawCases.length} 案）`, `📁 本編シフト（NIGHT 01〜${String(shifts.length).padStart(2, '0')}・${allRawCases.length}件）`) }}</span>
+                <span>{{ showClassicShifts ? t('收起 ▲', '閉じる ▲') : t('展开 ▼', '開く ▼') }}</span>
               </button>
               <template v-if="showClassicShifts">
                 <label class="desk-mode-toggle unified-mix-toggle">
                   <input v-model="classicMixMultiFault" type="checkbox">
-                  <span>{{ t('经典班也开启「0～3 处多雷混装」（不勾则保持原班每案 0 或 1 处违规）', '本編シフトでも「0〜3か所マルチ混装」を有効化（オフで元の0〜1か所構成）') }}</span>
+                  <span>{{ t('多雷混装（0～3 处违规）', 'マルチ違反混装（0〜3か所）') }}</span>
                 </label>
                 <div class="desk-shift-grid four-cols">
                   <article
@@ -769,11 +771,8 @@ function onBreachResolved({ success }: { success: boolean }) {
           <div v-else class="desk-gallery-wrap">
             <div class="desk-gallery-toolbar">
               <div>
-                <span class="desk-diff-tag nightmare">{{ t('机密黑名单 · 查获押走后永久解封', '極秘ブラックリスト・検挙連行で永久解放') }}</span>
-                <h2>{{ t(`坏人通缉目录：已解封 ${villainCapturedCount} / ${allVillainCases.length}`, `悪徳業者ファイル：解放済 ${villainCapturedCount} / ${allVillainCases.length}`) }}</h2>
-                <p>
-                  {{ t('所有尚未在检问台全部查出违规并押走的坏人，均以黑影隐藏身份与法条；点击右侧「追缉未捕坏人」优先派出未解封目标！', '検問ブースで違反をすべて摘発・連行する前の悪徳業者はシルエット＆黒塗りで秘匿。右の「未検挙を追跡」で未解放ターゲットを優先出題！') }}
-                </p>
+                <span class="desk-diff-tag nightmare">{{ t('押解后永久解封', '検挙連行で解放') }}</span>
+                <h2>{{ t(`坏人通缉目录 · ${villainCapturedCount} / ${allVillainCases.length}`, `悪徳業者ファイル · ${villainCapturedCount} / ${allVillainCases.length}`) }}</h2>
               </div>
               <div class="desk-gallery-actions">
                 <button
@@ -782,10 +781,7 @@ function onBreachResolved({ success }: { success: boolean }) {
                   @click="startShift({ scope: 'wanted' })"
                 >
                   <el-icon><Bell /></el-icon>
-                  <span>
-                    <strong>{{ t('追缉未捕坏人（6 名）', '未検挙を追跡（6名）') }}</strong>
-                    <small>{{ t('优先派出黑影目标', '未解放ターゲット優先') }}</small>
-                  </span>
+                  <strong>{{ t('追缉未捕目标（6 名）', '未検挙を追跡（6名）') }}</strong>
                 </button>
               </div>
             </div>
@@ -824,12 +820,9 @@ function onBreachResolved({ success }: { success: boolean }) {
                     </button>
                   </template>
                   <template v-else>
-                    <span class="desk-redacted-bar">{{ t(`机密对象 #${String(idx + 1).padStart(2, '0')}`, `極秘対象 #${String(idx + 1).padStart(2, '0')}`) }}</span>
+                    <span class="desk-redacted-bar">#{{ String(idx + 1).padStart(2, '0') }} · CLASSIFIED</span>
                     <strong class="desk-redacted-name">████ ████</strong>
-                    <span class="desk-gallery-law redacted">{{ t('[ 罪证未查明 · 档案未解封 ]', '[ 罪証未判明・ファイル未解放 ]') }}</span>
-                    <p class="desk-gallery-hint">
-                      {{ t('在逐条审核班中全部查出该嫌犯违规条款并由警官押走后解封真容与法条卷宗。', '逐条審査シフトで違反をすべて摘発・連行すると真の姿と法条ファイルが解放されます。') }}
-                    </p>
+                    <span class="desk-gallery-law redacted">{{ t('[ 未解封 ]', '[ 未解放 ]') }}</span>
                   </template>
                 </div>
               </article>
@@ -1040,7 +1033,7 @@ function onBreachResolved({ success }: { success: boolean }) {
                 :disabled="!canRegistry"
                 @click="checkRegistry"
               >
-                📞 {{ t('官方底档照会（查违规总数 + 110/220/330）', '公式台帳照会（違反数＋110/220/330）') }}
+                📞 {{ t('官方底档 · 110/220/330', '公式台帳 · 110/220/330') }}
                 <i>{{ AUDIT_PROBE_COST.registry }}</i>
               </button>
               <button
@@ -1049,8 +1042,11 @@ function onBreachResolved({ success }: { success: boolean }) {
                 :disabled="!!outcome || radarOpen || radarLeft <= 0"
                 @click="useRadar"
               >
-                📡 {{ t(`法条雷达 ×${radarLeft}`, `法条レーダー ×${radarLeft}`) }}
+                📡 {{ t(`雷达 ×${radarLeft}`, `レーダー ×${radarLeft}`) }}
               </button>
+              <span v-if="freeAskLeft > 0" class="unified-free-pill">
+                ☕ {{ t(`免点盘问 ×${freeAskLeft}`, `無料尋問 ×${freeAskLeft}`) }}
+              </span>
             </div>
 
             <!-- RADAR HINT STRIP -->
@@ -1063,7 +1059,7 @@ function onBreachResolved({ success }: { success: boolean }) {
             <div v-if="registryChecked" class="unified-registry-box">
               <div class="unified-registry-head">
                 <strong class="unified-violation-count">
-                  {{ t(`底档回传：本案 4 条中共有 ${current.violations} 处违规`, `台帳照会：本件4条のうち違反は ${current.violations} か所`) }}
+                  {{ t(`本案违规：${current.violations} / 4`, `本件違反：${current.violations} / 4`) }}
                 </strong>
                 <div class="unified-hotline-tabs">
                   <button
@@ -1080,13 +1076,6 @@ function onBreachResolved({ success }: { success: boolean }) {
               <p v-if="showJa" lang="ja">{{ current.phoneChecks[activeHotline].ja }}</p>
               <p v-if="showZh" class="zh">{{ current.phoneChecks[activeHotline].zh }}</p>
             </div>
-            <p v-else class="unified-console-hint">
-              {{
-                freeAskLeft > 0
-                  ? t(`提示：可直接在右侧短卡点「盘问(1) / UV(${uvCost})」，当前含免费盘问 ×${freeAskLeft}。不查全对拿铁眼 +50%！`, `ヒント：右カードで「尋問(1)／UV(${uvCost})」可（無料尋問 ×${freeAskLeft}）。無調査全問正解で鉄の眼 +50%！`)
-                  : t(`提示：可在右侧每条申报卡点「盘问(1)」看反应或「UV(${uvCost})」直接验真；一点不查全对触发「铁眼 +50%」！`, `ヒント：右の申告カードで「尋問(1)」や「UV(${uvCost})」が使用可能。無調査で全問正解すると「鉄の眼 +50%」！`)
-              }}
-            </p>
           </div>
 
           <!-- POST-VERDICT RESULT BAR -->
@@ -1462,7 +1451,35 @@ function onBreachResolved({ success }: { success: boolean }) {
 .unified-hotline-tabs button.active { background: #d97706; color: #fff; border-color: #fbbf24; }
 .unified-registry-box p { margin: 0; font-size: 12px; line-height: 1.55; color: #f8fafc; }
 .unified-registry-box p.zh { color: #fde68a; }
-.unified-console-hint { margin: 0; font-size: 12px; line-height: 1.55; color: #94a3b8; }
+
+.unified-rule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.unified-rule-chips span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, .28);
+  background: rgba(15, 23, 42, .62);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.unified-free-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, .2);
+  border: 1px solid rgba(52, 211, 153, .45);
+  color: #a7f3d0;
+  font-size: 11px;
+  font-weight: 800;
+}
 
 .audit-verdict {
   display: grid;

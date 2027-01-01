@@ -48,7 +48,7 @@ import type { TakkenAttemptMap, TakkenAttemptRecord, TakkenCardResult, TakkenDai
 
 const route = useRoute()
 const router = useRouter()
-const { displayMode, isJaUi, setDisplayMode, t, both, categoryLabel, topicName, topicSummary } = useTakkenDisplay()
+const { displayMode, isJaUi, setDisplayMode, t, categoryLabel, topicName, topicSummary } = useTakkenDisplay()
 const examGame = useExamGame()
 
 const LANG_MODES = computed<{ value: TakkenDisplayMode; label: string }[]>(() => [
@@ -374,34 +374,29 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               <ExamGameHud exam-id="takken" />
               <section v-if="mockProfile.sessions.length" class="tk-card tk-profile-strip">
                 <div class="tk-profile-strip-info">
-                  <span class="eyebrow">{{ t('个人模考学习画像已联动', '模試成績プロファイル連携中') }}</span>
-                  <p>
-                    {{
-                      t(
-                        `已分析你 ${mockProfile.sessions.length} 次模考（共 ${mockProfile.totalRecords} 题，均分 ${mockProfile.avgScore45}/45，近 3 次 ${mockProfile.recent3AvgScore45}/45）。每日推题已自动加权你的薄弱考点，并命中题库内 ${mockProfile.matchedMissedQuestionIds.length} 道真实模考错题。`,
-                        `模試 ${mockProfile.sessions.length} 回（計 ${mockProfile.totalRecords} 問・平均 ${mockProfile.avgScore45}/45・直近3回 ${mockProfile.recent3AvgScore45}/45）を反映中。弱点論点と一致する ${mockProfile.matchedMissedQuestionIds.length} 問のミスを優先出題します。`,
-                      )
-                    }}
-                  </p>
+                  <span class="eyebrow">{{ t('模考档案联动', '模試データ連携') }}</span>
+                  <div class="tk-profile-chips">
+                    <span class="tk-stat-chip">{{ t(`${mockProfile.sessions.length} 次模考 · ${mockProfile.totalRecords} 题`, `模試 ${mockProfile.sessions.length} 回・${mockProfile.totalRecords} 問`) }}</span>
+                    <span class="tk-stat-chip">{{ t(`均分 ${mockProfile.avgScore45}/45`, `平均 ${mockProfile.avgScore45}/45`) }}</span>
+                    <span class="tk-stat-chip accent">{{ t(`近 3 次 ${mockProfile.recent3AvgScore45}/45`, `直近3回 ${mockProfile.recent3AvgScore45}/45`) }}</span>
+                    <span class="tk-stat-chip warn">{{ t(`命中错题 ${mockProfile.matchedMissedQuestionIds.length}`, `模試ミス ${mockProfile.matchedMissedQuestionIds.length} 問`) }}</span>
+                  </div>
                 </div>
                 <div class="tk-profile-strip-actions">
                   <button type="button" class="tk-primary tk-sm" @click="startMockMistakesDrill">
-                    {{ t(`专刷模考 ${mockProfile.matchedMissedQuestionIds.length} 道错题`, `模試ミス ${mockProfile.matchedMissedQuestionIds.length} 問を特訓`) }}
+                    {{ t(`专刷 ${mockProfile.matchedMissedQuestionIds.length} 道错题`, `模試ミス ${mockProfile.matchedMissedQuestionIds.length} 問`) }}
                   </button>
                   <RouterLink to="/tools/takken-analysis" class="tk-ghost tk-sm">
-                    {{ t('查看提分诊断', '弱点診断を見る') }}
+                    {{ t('提分诊断', '弱点診断') }}
                   </RouterLink>
                 </div>
               </section>
               <section class="tk-card tk-today">
                 <div class="tk-today-top">
-                  <span class="eyebrow">{{ t('宅建 · 每日智能学习闭环（5问免除版）', '宅建 · 毎日スマート演習（5問免除対応）') }}</span>
-                  <span class="tk-bank-pill">{{ t(`题库 ${questions.length} 题 · ${cards.length} 判断卡`, `収録 ${questions.length} 問・${cards.length} 肢カード`) }}</span>
+                  <span class="eyebrow">{{ t('5问免除 · 每日训练', '5問免除 · 毎日演習') }}</span>
+                  <span class="tk-bank-pill">{{ t(`${questions.length} 题 · ${cards.length} 卡`, `${questions.length} 問・${cards.length} 肢`) }}</span>
                 </div>
-                <h1>{{ t(`${planSize} 张判断卡，约 ${Math.max(1, Math.round(planSize / 2))} 分钟`, `${planSize} 枚の肢別カード（目安 約 ${Math.max(1, Math.round(planSize / 2))} 分）`) }}</h1>
-                <p class="tk-lead">
-                  {{ t('答错自动弹出核心法则、遮挡对比表与考点精讲，支持当场插队加练同考点举一反三卡，隔天按 1→3→7→15→30 天动态巩固；可随时切换「日本語 / 中日双语 / 中文」。', '不正解時は原則・比較表・要点ノートを即表示。同論点の別年度肢をその場で追加演習でき、1→3→7→15→30日間隔で定着します。上部の切替で日本語特訓／日中対訳を即時切替可能。') }}
-                </p>
+                <h1>{{ t(`${planSize} 张判断卡`, `${planSize} 枚の肢別カード`) }}<small class="tk-time-chip">≈ {{ Math.max(1, Math.round(planSize / 2)) }} {{ t('分钟', '分') }}</small></h1>
 
                 <div class="tk-mode-switch" role="group" :aria-label="t('训练模式', '演習モード')">
                   <button type="button" :class="{ active: dailyMode === 'smart' }" @click="dailyMode = 'smart'">
@@ -500,7 +495,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   <div class="tk-meter"><i :style="{ '--ratio': entry.ratio, '--i': order }"></i></div>
                   <span class="tk-mastery-count">{{ Math.round(entry.ratio * 100) }}% · {{ t(`占${entry.weight}题`, `${entry.weight}問`) }}</span>
                 </div>
-                <p class="tk-note">{{ t('连续答对 2 次算掌握；已剔除 5 问免除，专攻問1〜問45。个数题、组合题与 45 题限时模考请在「45题模拟考」或「整题库」练习。', '2回連続正解で定着扱い（5問免除・問1〜問45対応）。個数問題・組合せ問題・110分模試は「45問模試」または「過去問演習」をご利用ください。') }}</p>
               </section>
             </template>
           </div>
@@ -547,7 +541,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 @next="next"
               />
             </Transition>
-            <p class="tk-keys">{{ t('键盘', 'キーボード') }}：← {{ both({ zh: '正确', ja: '正しい' }) }} · → {{ both({ zh: '错误', ja: '誤り' }) }} · {{ t('G 蒙对 · 回车下一张', 'G 勘で正解 · Enter 次へ') }}</p>
           </div>
 
           <div v-else key="summary">

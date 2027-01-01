@@ -6,6 +6,10 @@
 `main`，最近提交 `ac0a537`（2026-12-29「地价公示・鉴定评价考点归类修正」，已上线，含 `9ca3b1b` 令和4～8年 174 题逐条核对修正）。线上题库 528 题，内容与该提交一致
 
 ## 最近完成（来自 git log 与本地改动）
+- 12-31 **全站页面视觉瘦身与「去 AI 小字提醒」设计优化**（本地已完成并验证，尚未提交/部署）
+  - **考证大厅 & 宅建学习全链路**（`ExamHubView.vue`、`TakkenTrainView.vue`、`TakkenMockView.vue`、`TakkenQuizView.vue`、`TakkenTopicsView.vue`、`TakkenAnalysisView.vue`、`TakkenCountdownBanner.vue`、`TakkenJudgeCard.vue`、`TakkenKnowledgeCapsule.vue`、`TakkenSessionSummary.vue`）：全面撤掉所有 AI 解释性小字段落、功能清单长句、操作引导提示与括号说教；改用页面自身的按钮状态、分段开关与紧凑指标胶囊（`.tk-stat-chip` / `.tk-profile-chips` / `.tk-time-chip` / `.tk-countdown-pace` / `.takken-prev-pill`）直观表达；同步修正大厅入口名「伪契约游戏 Demo」→「签约检问所」
+  - **基本情报 FE / 日商簿记 & 签约检问所**（`ExamStudyView.vue`、`ExamMockView.vue`、`ExamMapView.vue`、`BokiJournalView.vue`、`ExamKnowledgeCapsule.vue`、`TakkenDeskGameView.vue`、`styles/index.css`）：移除各页 `tk-lead` 与操作提示语；检问所大厅以 6 枚可视化规则胶囊（`.unified-rule-chips`）替代 3 行说明段，精简坏人通缉目录与黑影卡片，撤掉左侧查证台底部的 `提示：` 长句并收紧 `📞 官方底档 · 110/220/330` 按钮与免点盘问胶囊
+  - **验证**：非回归测试 133/133 全绿（含 `language.test.mjs` 11/11、`takken-audit.test.mjs` 25/25、`takken-profile.test.mjs` 9/9、`exam-platform.test.mjs` 5/5），`vue-tsc -b && vite build` 3.94s 通过
 - 12-31 **签约检问所全面合一：申报内容版「逐条多雷审核」正式合入唯一入口 `/tools/takken-desk` + 精选游戏开发 Skill 入库**（本地已完成并验证，尚未提交/部署）
   - **唯一入口合并**（`views/TakkenDeskGameView.vue`、`components/takken/TakkenSubnav.vue`、`router/index.ts`）：删除临时 `TakkenAuditView.vue` 与重复的「逐条审核 样板」导航标签（`/tools/takken-audit` 自动重定向至 `/tools/takken-desk`），宅建导航统一为「签约检问所」；将 `buildDeclarationAuditShift`（90 案精制双语申报短卡、0～3 处多雷、每案 3 点查证、铁眼 +50%、连击、赌警徽 ×2、A/S 级 3D 压轴拦截战）完整融进大厅、装备室与坏人通缉目录（全对抓获自动解封黑影档案）
   - **UI 与手感全面打磨**（遵循 `.agents/skills/game-ui-ux` + `game-feel` + `exam-game-design`）：右侧 4 张精制申报短卡改为 **2×2 网格**（1280×800 一屏尽览零滚屏）、底部裁决条不再遮挡卡片正文、顶栏固定、左侧窗口下方填补为「实时查证台（科目/查证点/铁眼状态/110-220-330 官方底档/法条雷达）」、落闸后立刻隐藏对话框、押解时对话框退让到底部条不挡警官与 `CUFFED!`、锁定 `适法/违规` 选中态 `:focus` 清晰白字对比度；并优化 `takkenCuffedHands.ts` 警官黑皮手套拉住手铐链条的手势

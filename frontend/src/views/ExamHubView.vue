@@ -58,11 +58,8 @@ onMounted(async () => {
       <div class="container exam-hub-shell">
         <header class="exam-hub-header">
           <div>
-            <span class="eyebrow">{{ t('日本国家资格 · 智能刷题闭环', '日本の資格試験 · スマート演習ハブ') }}</span>
+            <span class="eyebrow">{{ t('日本国家资格', '日本の資格試験') }}</span>
             <h1>{{ t('今日考证训练营', '資格試験トレーニング') }}</h1>
-            <p class="exam-hub-sub">
-              {{ t('间隔重复 + 考点精讲 + 举一反三 + 连击经验值，支持「日本語 / 中日双语 / 中文」无缝切换。', '間隔反復・要点解説・類題ドリル・連続正解ボーナス。日本語／日中併記／中国語をワンタップで切替できます。') }}
-            </p>
           </div>
           <div class="tk-lang-switch" role="group" :aria-label="t('刷题语言模式', '表示言語モード')">
             <button
@@ -89,9 +86,6 @@ onMounted(async () => {
             </div>
             <h2>{{ t('宅建士（宅地建物取引士）', '宅地建物取引士（宅建士）') }}</h2>
             <TakkenCountdownBanner compact />
-            <p class="exam-card-desc">
-              {{ t('收录令和1〜8年 10 套官方过去问（528 题 · 1,736 判断卡），覆盖 25 核心考点地图、110 分钟全真模拟考与全文知识速查。', '令和1〜8年 本試験10回分（528問・1,736肢カード）を収録。25論点マップ・110分模試・全文検索まとめ対応。') }}
-            </p>
             <div class="exam-card-metrics">
               <div>
                 <strong>{{ takkenDue }}</strong>
@@ -112,7 +106,7 @@ onMounted(async () => {
                 <el-icon><ArrowRight /></el-icon>
               </RouterLink>
               <div class="exam-card-sublinks">
-                <RouterLink to="/tools/takken-desk">{{ t('伪契约游戏 Demo', '偽契約ゲーム Demo') }}</RouterLink>
+                <RouterLink to="/tools/takken-desk">{{ t('签约检问所', '契約検問所') }}</RouterLink>
                 <RouterLink to="/tools/takken-mock">{{ t('45题模考', '45問模試') }}</RouterLink>
                 <RouterLink to="/tools/takken-analysis">{{ t('成绩诊断', '成績診断') }}</RouterLink>
               </div>
@@ -122,13 +116,10 @@ onMounted(async () => {
           <!-- FE -->
           <article class="exam-card exam-card-fe">
             <div class="exam-card-top">
-              <span class="exam-badge fe">{{ t('科目A + 科目B · IPA 公开题', '科目A＋科目B・IPA公開問題') }}</span>
+              <span class="exam-badge fe">{{ t('科目A + 科目B · IPA', '科目A＋科目B・IPA') }}</span>
               <span class="exam-xp-pill">{{ gameState.xpByExam.fe }} XP</span>
             </div>
             <h2>{{ t('基本情报技术者（FE）', '基本情報技術者試験（FE）') }}</h2>
-            <p class="exam-card-desc">
-              {{ t('覆盖技术/管理/战略三系 科目A 与 科目B 伪代码算法追踪・信息安全，结合令和5〜8年 IPA 官方公开题与高频对比表。', 'テクノロジ・マネジメント・ストラテジの科目Aと、擬似言語アルゴリズム・セキュリティの科目Bを網羅。IPA公開問題収録。') }}
-            </p>
             <div class="exam-card-metrics">
               <div>
                 <strong>{{ feStats.dueCount }}</strong>
@@ -159,13 +150,10 @@ onMounted(async () => {
           <!-- BOKI -->
           <article class="exam-card exam-card-boki">
             <div class="exam-card-top">
-              <span class="exam-badge boki">{{ t('3级 + 2级 · 交互式分录', '3級＋2級・対話式仕訳') }}</span>
+              <span class="exam-badge boki">{{ t('3级 + 2级 · 分录特训', '3級＋2級・仕訳特訓') }}</span>
               <span class="exam-xp-pill">{{ gameState.xpByExam.boki }} XP</span>
             </div>
             <h2>{{ t('日商簿记（3级・2级）', '日商簿記検定（3級・2級）') }}</h2>
-            <p class="exam-card-desc">
-              {{ t('涵盖 3 级商业簿记与 2 级商业・工业簿记，独有借贷平衡交互式分录特训、4 选 1 综合计算题与五要素会计科目速查表。', '3級商業簿記と2級商業・工業簿記に対応。借方・貸方を組み立てる対話式仕訳特訓、4択演習、勘定科目5要素一覧を搭載。') }}
-            </p>
             <div class="exam-card-metrics">
               <div>
                 <strong>{{ bokiStats.dueCount }}</strong>
@@ -195,9 +183,9 @@ onMounted(async () => {
         </div>
 
         <footer class="exam-hub-toolbox-strip">
-          <span>{{ t('需要计算在留积分、租房买房费用、工资或出入境天数？', '高度人材ポイント・賃貸初期費用・給与計算・在日日数ツールはこちら') }}</span>
+          <span class="exam-toolbox-tags">{{ t('在留积分 · 租房买房 · 工资 · 出入境天数', '高度人材・賃貸初期費用・給与・在日日数') }}</span>
           <RouterLink to="/toolbox" class="text-link">
-            {{ t('打开实用工具箱（6 项）', '実用ツールボックスを開く（6件）') }}
+            {{ t('实用工具箱（6）', '実用ツール（6）') }}
             <el-icon><ArrowRight /></el-icon>
           </RouterLink>
         </footer>

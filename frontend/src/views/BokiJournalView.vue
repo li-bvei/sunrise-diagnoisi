@@ -214,7 +214,7 @@ onMounted(async () => {
           </div>
 
           <div class="boki-choice-chips">
-            <span class="boki-choice-label">{{ t('本题备选会计科目（含五要素提示）', '使用可能な勘定科目（5要素ヒント）') }}：</span>
+            <span class="boki-choice-label">{{ t('备选科目', '使用勘定科目') }}</span>
             <div class="boki-chip-list">
               <span v-for="acc in current.accountChoices" :key="acc.ja" class="boki-acc-chip" :class="acc.element">
                 {{ both({ zh: acc.zh, ja: acc.ja }) }}
@@ -292,9 +292,9 @@ onMounted(async () => {
           </div>
 
           <div class="boki-balance-bar" :class="{ ok: isBalanced, warn: (debitTotal > 0 || creditTotal > 0) && !isBalanced }">
-            <span v-if="isBalanced">{{ t(`借贷平衡 ✓（合计 ${formatYen(debitTotal)}）`, `貸借一致 ✓（合計 ${formatYen(debitTotal)}）`) }}</span>
-            <span v-else-if="debitTotal > 0 || creditTotal > 0">{{ t(`借贷差额 ${formatYen(Math.abs(debitTotal - creditTotal))}，请检查金额`, `貸借差額 ${formatYen(Math.abs(debitTotal - creditTotal))} があります`) }}</span>
-            <span v-else>{{ t('填写借方与贷方的科目及金额（支持复合分录加行）', '借方・貸方の勘定科目と金額を入力してください（複合仕訳は行追加可）') }}</span>
+            <span v-if="isBalanced">{{ t(`借贷平衡 ✓ · ${formatYen(debitTotal)}`, `貸借一致 ✓ · ${formatYen(debitTotal)}`) }}</span>
+            <span v-else-if="debitTotal > 0 || creditTotal > 0">{{ t(`差额 ${formatYen(Math.abs(debitTotal - creditTotal))}`, `差額 ${formatYen(Math.abs(debitTotal - creditTotal))}`) }}</span>
+            <span v-else>{{ t('借贷合计 ¥0', '貸借合計 ¥0') }}</span>
           </div>
 
           <div v-if="!grade" class="takken-flip">
